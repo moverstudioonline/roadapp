@@ -96,6 +96,23 @@ export async function suggestDrivers(
     return [];
   }
 
+  // Debug: Log order coordinates
+  console.log('ORDER:', {
+    lat: input.pickupLat,
+    lng: input.pickupLng,
+    type: typeof input.pickupLat,
+  });
+
+  // Debug: Log driver coordinates
+  drivers.forEach((driver: any) => {
+    console.log('DRIVER:', {
+      id: driver.id,
+      lat: driver.current_lat,
+      lng: driver.current_lng,
+      type: typeof driver.current_lat,
+    });
+  });
+
   // Process and score candidates
   const candidates: DriverCandidate[] = drivers
     .filter((d: any) => {
@@ -134,15 +151,23 @@ export async function suggestDrivers(
       : null;
 
     // Calculate distance
+    const lat1 = Number(input.pickupLat);
+    const lng1 = Number(input.pickupLng);
+    const lat2 = Number(d.current_lat);
+    const lng2 = Number(d.current_lng);
+
+    console.log('CONVERT:', { lat1, lng1, lat2, lng2 });
+
     const distanceKm =
-      d.current_lat != null && d.current_lng != null
-        ? haversineDistance(
-            input.pickupLat,
-            input.pickupLng,
-            d.current_lat,
-            d.current_lng
-          )
+      lat1 != null && lng1 != null && lat2 != null && lng2 != null && !isNaN(lat1) && !isNaN(lng1) && !isNaN(lat2) && !isNaN(lng2)
+        ? haversineDistance(lat1, lng1, lat2, lng2)
         : null;
+
+    if (isNaN(distanceKm)) {
+      console.error(`Distance calculation resulted in NaN for driver ${d.id}`, {
+        lat1, lng1, lat2, lng2, distanceKm
+      });
+    }
 
     const score = calculateScore(distanceKm, activeOrders.length, lastAssignmentMinutes);
 
