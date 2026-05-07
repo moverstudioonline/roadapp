@@ -1,0 +1,158 @@
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export type DriverCandidate = {
+  driverId: string;
+  fullName: string;
+  phone: string;
+  currentLat: number | null;
+  currentLng: number | null;
+  status: string;
+  activeOrdersCount: number;
+  lastAssignmentAt: string | null;
+  distanceKm: number | null;
+  vehiclePlate: string | null;
+  vehicleType: string | null;
+  score: number;
+};
+
+export type SuggestDriversInput = {
+  pickupLat: number;
+  pickupLng: number;
+  serviceAreaId?: string;
+  limit?: number;
+};
+
+function haversineDistance(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371; // Earth radius in km
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function calculateScore(
+  distanceKm: number | null,
+  activeOrders: number,
+  lastAssignmentMinutes: number | null
+): number {
+  if (distanceKm == null) return -Infinity;
+
+  // Lower is better for all factors
+  const distanceScore = Math.max(0, 50 - distanceKm * 10); // 50 pts at 0km, 0 at 5km
+  const loadPenalty = activeOrders * 15; // -15 pts per active order
+  const recencyBonus = lastAssignmentMinutes != null
+    ? Math.min(20, lastAssignmentMinutes / 30) // up to +20 pts for idle time
+    : 10; // bonus for never assigned
+
+  return distanceScore - loadPenalty + recencyBonus;
+}
+
+export async function suggestDrivers(
+  input: SuggestDriversInput
+): Promise<DriverCandidate[]> {
+  const supabase = await createServerSupabaseClient();
+  const limit = input.limit ?? 3;
+
+  // Build query for online drivers with profiles and vehicle info
+  let query = supabase
+    .from("drivers")
+    .select(
+      `
+      id,
+      status,
+      current_lat,
+      current_lng,
+      last_seen_at,
+      service_area_id,
+      profiles:profiles!inner(full_name, phone),
+      vehicles(id, plate, type),
+      orders!left(id, status, created_at)
+    `
+    )
+    .eq("status", "online");
+
+  if (input.serviceAreaId) {
+    query = query.eq("service_area_id", input.serviceAreaId);
+  }
+
+  const { data: drivers, error } = await query;
+
+  if (error) {
+    throw new Error(`Failed to fetch drivers: ${error.message}`);
+  }
+
+  if (!drivers || drivers.length === 0) {
+    return [];
+  }
+
+  // Process and score candidates
+  const candidates: DriverCandidate[] = drivers.map((d: any) => {
+    const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+    const vehicles = Array.isArray(d.vehicles) ? d.vehicles : [];
+    const vehicle = vehicles[0] || null;
+    const orders = Array.isArray(d.orders) ? d.orders : [];
+
+    // Count active orders (assigned or on_route)
+    const activeOrders = orders.filter(
+      (o: any) => o.status === "assigned" || o.status === "on_route"
+    );
+
+    // Find last assignment time
+    const assignedOrders = orders
+      .filter((o: any) => o.status !== "cancelled")
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    const lastAssignmentAt =
+      assignedOrders.length > 0 ? assignedOrders[0].created_at : null;
+    const lastAssignmentMinutes = lastAssignmentAt
+      ? (Date.now() - new Date(lastAssignmentAt).getTime()) / 60000
+      : null;
+
+    // Calculate distance
+    const distanceKm =
+      d.current_lat != null && d.current_lng != null
+        ? haversineDistance(
+            input.pickupLat,
+            input.pickupLng,
+            d.current_lat,
+            d.current_lng
+          )
+        : null;
+
+    const score = calculateScore(distanceKm, activeOrders.length, lastAssignmentMinutes);
+
+    return {
+      driverId: d.id,
+      fullName: profile?.full_name || "",
+      phone: profile?.phone || "",
+      currentLat: d.current_lat,
+      currentLng: d.current_lng,
+      status: d.status,
+      activeOrdersCount: activeOrders.length,
+      lastAssignmentAt,
+      distanceKm,
+      vehiclePlate: vehicle?.plate || null,
+      vehicleType: vehicle?.type || null,
+      score,
+    };
+  });
+
+  // Sort by score descending and return top N
+  return candidates
+    .filter((c) => c.score > -Infinity)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}

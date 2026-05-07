@@ -50,13 +50,89 @@ Response:
 
 ## Dispatch
 
-### `POST /api/dispatch/suggest-driver` (planned)
-Returns ranked candidate drivers by distance, load, and SLA rules.
+### `POST /api/dispatch/suggest-driver`
+Returns ranked driver candidates by distance, active orders, and idle time.
+
+**Request:**
+```json
+{
+  "pickupLat": 42.6977,
+  "pickupLng": 23.3219,
+  "orderId": "uuid",
+  "serviceAreaId": "uuid",
+  "limit": 3
+}
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "count": 3,
+  "candidates": [
+    {
+      "driverId": "uuid",
+      "fullName": "Иван Иванов",
+      "phone": "+359...",
+      "currentLat": 42.6858,
+      "currentLng": 23.3185,
+      "status": "online",
+      "activeOrdersCount": 0,
+      "lastAssignmentAt": null,
+      "distanceKm": 1.5,
+      "vehiclePlate": "СА1234ХХ",
+      "vehicleType": "платформа",
+      "score": 65.5
+    }
+  ]
+}
+```
+
+### `POST /api/dispatch/assign`
+Assigns a driver to an order. Updates order status, driver status, and sends notification.
+
+**Request:**
+```json
+{
+  "orderId": "uuid",
+  "driverId": "uuid",
+  "notifyDriver": true
+}
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "order": { "id": "uuid", "status": "assigned", ... },
+  "notification": { "ok": true, "channel": "viber" }
+}
+```
 
 ## Notifications
 
 ### `POST /api/notifications/send` (planned)
-Sends through Viber first, then SMS fallback.
+Sends notification through Viber first, then SMS fallback.
+
+**Request:**
+```json
+{
+  "orderId": "uuid",
+  "recipientId": "uuid",
+  "recipientPhone": "+359...",
+  "templateKey": "driver_new_assignment",
+  "messageText": "Нова поръчка: ..."
+}
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "channel": "viber",
+  "deduplicated": false
+}
+```
 
 ## Geo
 

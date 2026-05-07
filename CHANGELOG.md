@@ -7,6 +7,10 @@ This project follows a simple Keep a Changelog style and Semantic Versioning int
 ## [Unreleased]
 
 ### Added
+- Dispatch API implementation:
+  - `POST /api/dispatch/suggest-driver` - Ranking algorithm by distance, load, idle time
+  - `POST /api/dispatch/assign` - Driver assignment with notifications
+  - Dispatch library: `src/lib/dispatch/suggest.ts` with haversine distance and scoring
 - Geo API implementation with free providers:
   - `POST /api/geo/geocode` - Nominatim geocoding (forward/reverse)
   - `POST /api/geo/eta` - OSRM routing/ETA
