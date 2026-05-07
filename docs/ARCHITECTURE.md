@@ -17,11 +17,11 @@
 6. Customer and dispatcher receive real-time updates.
 
 ## Core Components
-- `apps/web/src/app/api/auth/*` - OTP auth endpoints
-- `apps/web/src/app/api/orders/*` - order lifecycle endpoints
-- `apps/web/src/app/api/dispatch/*` - assignment suggestions
-- `apps/web/src/lib/notifications/orchestrator.ts` - channel fallback logic
-- `apps/web/src/components/maps/MapComponent.tsx` - client-side Leaflet map
+- `src/app/api/auth/*` - OTP auth endpoints
+- `src/app/api/orders/*` - order lifecycle endpoints
+- `src/app/api/dispatch/*` - assignment suggestions
+- `src/lib/notifications/orchestrator.ts` - channel fallback logic
+- `src/components/maps/MapComponent.tsx` - client-side Leaflet map
 - `supabase/migrations/*` - schema and RLS source of truth
 
 ## Data Security Model

@@ -243,7 +243,7 @@ ROUTING_BASE_URL=https://router.project-osrm.org
 
 ## 14) Следващи стъпки
 
-1. Инсталирай Leaflet пакетите в `apps/web`.
+1. Инсталирай Leaflet пакетите в root проекта.
 2. Добави `MapComponent.tsx` като client component.
 3. Вмъкни картата в customer страницата чрез dynamic import (`ssr: false`).
 4. Свържи избраните координати с `POST /api/orders`.
@@ -536,7 +536,7 @@ GOOGLE_MAPS_SERVER_KEY=
 
 1. Потвърди env ключовете за Supabase/Twilio/Viber/Maps.
 2. Изпълни migration-ите в Supabase.
-3. Пусни локално `apps/web` и валидирай OTP flow.
+3. Пусни локално проекта от root и валидирай OTP flow.
 4. Активирай първите 3 API потока: auth, create order, assign.
 5. Пусни интеграционни тестове за Viber-first fallback логиката.
 
@@ -1262,7 +1262,7 @@ export function handleDriverSocket(socket, io) {
 }
 ```
 
-### 5. `apps/web/src/middleware.ts` — Supabase Session Middleware
+### 5. `src/middleware.ts` — Supabase Session Middleware
 
 ```typescript
 import { createServerClient } from "@supabase/ssr";
@@ -2352,7 +2352,7 @@ model SystemConfig {
 
 ### **СЕДМИЦА 1: Supabase + Next.js Setup**
 
-- [ ] Инициализирај Next.js проект (`apps/web`)
+- [ ] Инициализирай Next.js проект в root директорията
 - [ ] Инсталирај зависимости:
   ```bash
   npm install next react react-dom @supabase/supabase-js @supabase/ssr

@@ -1,6 +1,6 @@
 # API Specification (MVP)
 
-Base: Next.js Route Handlers under `apps/web/src/app/api`
+Base: Next.js Route Handlers under `src/app/api`
 
 ## Auth
 
