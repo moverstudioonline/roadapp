@@ -9,13 +9,16 @@ type CreateOrderInput = {
 };
 
 export async function POST(request: Request) {
+  let rawBody: any = null;
+  let body: any = null;
+
   try {
-    const rawBody = await request.json();
+    rawBody = await request.json();
 
     console.log('RAW BODY:', rawBody);
 
     // Normalize frontend payload variations to our expected shape
-    const body = {
+    body = {
       pickupAddress: rawBody.pickupAddress ?? rawBody.address ?? rawBody.address_text ?? rawBody.addressString ?? null,
       pickupLat: rawBody.pickupLat ?? rawBody.lat ?? rawBody.auto_detected_lat ?? null,
       pickupLng: rawBody.pickupLng ?? rawBody.lng ?? rawBody.auto_detected_lng ?? null,
@@ -46,6 +49,7 @@ export async function POST(request: Request) {
 
     if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
       console.error('VALIDATION ERROR: pickupLat/pickupLng missing or invalid', { pickupLat: body.pickupLat, pickupLng: body.pickupLng });
+      console.error('PARSED BODY BEFORE VALIDATION ERROR:', { rawBody, body });
       return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
@@ -80,6 +84,7 @@ export async function POST(request: Request) {
 
     if (insert.error) {
       console.error('SUPABASE INSERT ERROR:', insert.error);
+      console.error('PARSED BODY AT SUPABASE ERROR:', { rawBody, body: insertPayload });
       return NextResponse.json({ error: insert.error.message }, { status: 400 });
     }
 
@@ -95,6 +100,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
   } catch (err) {
     console.error('ORDER CREATE ERROR:', err);
+    console.error('RAW BODY AT ERROR:', rawBody);
+    console.error('NORMALIZED BODY AT ERROR:', body);
     console.error('ERROR DETAILS:', {
       message: err instanceof Error ? err.message : String(err),
       stack: err instanceof Error ? err.stack : null,
