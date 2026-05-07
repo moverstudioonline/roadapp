@@ -10,47 +10,72 @@ type CreateOrderInput = {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as CreateOrderInput;
-    
-    console.log('BODY:', body);
-    console.log('BODY TYPES:', {
+    const rawBody = await request.json();
+
+    console.log('RAW BODY:', rawBody);
+
+    // Normalize frontend payload variations to our expected shape
+    const body = {
+      pickupAddress: rawBody.pickupAddress ?? rawBody.address ?? rawBody.address_text ?? rawBody.addressString ?? null,
+      pickupLat: rawBody.pickupLat ?? rawBody.lat ?? rawBody.auto_detected_lat ?? null,
+      pickupLng: rawBody.pickupLng ?? rawBody.lng ?? rawBody.auto_detected_lng ?? null,
+      notes: rawBody.notes ?? rawBody.description ?? rawBody.note ?? "",
+      photo_url: rawBody.photo_url ?? rawBody.photoUrl ?? null,
+      phone: rawBody.phone ?? null,
+    } as {
+      pickupAddress?: string | null;
+      pickupLat?: number | string | null;
+      pickupLng?: number | string | null;
+      notes?: string | null;
+      photo_url?: string | null;
+      phone?: string | null;
+    };
+
+    console.log('NORMALIZED BODY:', body);
+    console.log('NORMALIZED TYPES:', {
       pickupAddress: typeof body.pickupAddress,
       pickupLat: typeof body.pickupLat,
       pickupLng: typeof body.pickupLng,
       notes: typeof body.notes,
+      photo_url: typeof body.photo_url,
     });
 
-    if (!body.pickupAddress || body.pickupLat == null || body.pickupLng == null) {
-      return NextResponse.json({ error: "pickupAddress, pickupLat and pickupLng are required" }, { status: 400 });
+    // Convert lat/lng to numbers if they are strings
+    const pickupLatNum = body.pickupLat == null ? null : Number(body.pickupLat);
+    const pickupLngNum = body.pickupLng == null ? null : Number(body.pickupLng);
+
+    if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
+      console.error('VALIDATION ERROR: pickupLat/pickupLng missing or invalid', { pickupLat: body.pickupLat, pickupLng: body.pickupLng });
+      return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
     const supabase = await createServerSupabaseClient();
     const auth = await supabase.auth.getUser();
 
     if (!auth.data.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    console.log('INSERTING ORDER:', {
+    // Allow empty notes/description; store null if explicitly null
+    const notesToInsert = body.notes === null ? null : (body.notes ?? "");
+
+    const insertPayload = {
       customer_id: auth.data.user.id,
-      pickup_address: body.pickupAddress,
-      pickup_lat: body.pickupLat,
-      pickup_lng: body.pickupLng,
-      notes: body.notes ?? null,
-      status: "new",
-    });
+      pickup_address: body.pickupAddress ?? null,
+      pickup_lat: pickupLatNum,
+      pickup_lng: pickupLngNum,
+      notes: notesToInsert,
+      photo_url: body.photo_url ?? null,
+      phone: body.phone ?? null,
+      status: 'new',
+    };
+
+    console.log('INSERTING ORDER:', insertPayload);
 
     const insert = await supabase
-      .from("orders")
-      .insert({
-        customer_id: auth.data.user.id,
-        pickup_address: body.pickupAddress,
-        pickup_lat: body.pickupLat,
-        pickup_lng: body.pickupLng,
-        notes: body.notes ?? null,
-        status: "new",
-      })
-      .select("id,status,created_at")
+      .from('orders')
+      .insert(insertPayload)
+      .select('id,status,created_at')
       .single();
 
     if (insert.error) {
@@ -60,10 +85,10 @@ export async function POST(request: Request) {
 
     console.log('ORDER CREATED:', insert.data);
 
-    await supabase.from("order_events").insert({
+    await supabase.from('order_events').insert({
       order_id: insert.data.id,
-      event_type: "order_created",
-      payload: { source: "customer_api" },
+      event_type: 'order_created',
+      payload: { source: 'customer_api' },
       created_by: auth.data.user.id,
     });
 
