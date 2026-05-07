@@ -57,14 +57,14 @@ export async function POST(request: Request) {
     const auth = await supabase.auth.getUser();
 
     if (!auth.data.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      console.warn('Unauthenticated order submission — proceeding as anonymous', { rawBody });
     }
 
     // Allow empty notes/description; store null if explicitly null
     const notesToInsert = body.notes === null ? null : (body.notes ?? "");
 
     const insertPayload = {
-      customer_id: auth.data.user.id,
+      customer_id: auth.data.user?.id ?? null,
       pickup_address: body.pickupAddress ?? null,
       pickup_lat: pickupLatNum,
       pickup_lng: pickupLngNum,
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       order_id: insert.data.id,
       event_type: 'order_created',
       payload: { source: 'customer_api' },
-      created_by: auth.data.user.id,
+      created_by: auth.data.user?.id ?? null,
     });
 
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
