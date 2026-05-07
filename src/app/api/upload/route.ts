@@ -8,8 +8,17 @@ export async function POST(request: Request) {
   try {
     console.log("UPLOAD STEP 1 start");
 
-    const formData = await request.formData();
-    console.log("UPLOAD STEP 2 formData parsed");
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+      console.log("UPLOAD STEP 2 formData parsed OK");
+    } catch (e) {
+      console.error("UPLOAD FORMDATA ERROR:", e);
+      return NextResponse.json(
+        { error: `FormData parse failed: ${String(e)}` },
+        { status: 500 }
+      );
+    }
 
     const file = formData.get("file") as File;
     console.log("UPLOAD STEP 3 file:", !!file);
@@ -44,7 +53,7 @@ export async function POST(request: Request) {
 
     // Upload to Supabase Storage in 'order-photos' bucket
     const fileName = `${Date.now()}-${file.name}`;
-    console.log("UPLOAD STEP 5.5 about to upload to bucket", { fileName, bufferSize: buffer.byteLength });
+    console.log("UPLOAD STEP 5.5 about to upload to bucket", { fileName, bufferSize: buffer.byteLength, fileType: file.type });
 
     const { data, error } = await supabase.storage
       .from("order-photos")
@@ -52,13 +61,13 @@ export async function POST(request: Request) {
         contentType: file.type,
       });
 
-    console.log("UPLOAD STEP 5.7 storage upload response", { hasData: !!data, hasError: !!error, error, data });
+    console.log("UPLOAD STORAGE RESPONSE", { hasData: !!data, hasError: !!error, data, error, errorMsg: error?.message, errorDetails: error });
 
     if (error) {
-      console.error("UPLOAD SUPABASE ERROR", error);
+      console.error("UPLOAD STORAGE ERROR FULL", error);
       return NextResponse.json(
-        { error: error.message, details: error },
-        { status: 400 }
+        { error: error.message, details: error, hint: "bucket-or-perms-issue" },
+        { status: 500 }
       );
     }
 

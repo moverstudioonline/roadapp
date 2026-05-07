@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     } = body;
 
     console.log('STEP 4 destructure ok');
+    console.log('BODY CONTENT:', body);
 
     // Validate required coordinates
     const pickupLatNum = lat != null ? Number(lat) : null;
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       status: 'new',
     };
 
-    console.log('STEP 8 before insert');
+    console.log('STEP 8 insert payload', insertPayload);
 
     // Insert order
     const { data: orderData, error: orderError } = await supabase
@@ -85,10 +86,12 @@ export async function POST(request: Request) {
       .select('id,status,created_at')
       .single();
 
+    console.log('SUPABASE INSERT RESULT', { orderData, orderError, errorMsg: orderError?.message, errorDetails: orderError });
+
     if (orderError) {
-      console.error('SUPABASE INSERT ERROR', orderError);
+      console.error('SUPABASE INSERT ERROR FULL', orderError);
       return NextResponse.json(
-        { error: orderError.message },
+        { error: orderError.message, details: orderError },
         { status: 400 }
       );
     }
