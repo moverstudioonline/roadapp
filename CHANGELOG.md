@@ -7,6 +7,16 @@ This project follows a simple Keep a Changelog style and Semantic Versioning int
 ## [Unreleased]
 
 ### Added
+- Driver API for mobile app:
+  - `GET /api/driver/orders` - List assigned orders
+  - `POST /api/driver/orders/:id/accept` - Accept order (→ on_route)
+  - `POST /api/driver/orders/:id/reject` - Return order to queue
+  - `POST /api/driver/orders/:id/status` - Status transitions with validation
+  - `POST /api/driver/location` - Update GPS location and status
+- Dispatcher dashboard UI:
+  - `OrdersList` component with real-time refresh
+  - `AssignDriverModal` with candidate ranking display
+  - `/(dispatcher)/dashboard/page.tsx` - dispatcher interface
 - Dispatch API implementation:
   - `POST /api/dispatch/suggest-driver` - Ranking algorithm by distance, load, idle time
   - `POST /api/dispatch/assign` - Driver assignment with notifications

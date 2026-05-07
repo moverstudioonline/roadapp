@@ -187,6 +187,57 @@ Route duration and distance via OSRM (free routing engine).
 }
 ```
 
+## Driver API
+
+### `GET /api/driver/orders`
+Returns orders assigned to the authenticated driver (assigned, on_route, arrived).
+
+**Response:**
+```json
+{
+  "ok": true,
+  "orders": [
+    {
+      "id": "uuid",
+      "status": "assigned",
+      "pickup_address": "...",
+      "customer": { "full_name": "...", "phone": "..." }
+    }
+  ]
+}
+```
+
+### `POST /api/driver/orders/:id/accept`
+Driver accepts assigned order. Changes status to `on_route`.
+
+**Response:** `{ "ok": true, "order": {...} }`
+
+### `POST /api/driver/orders/:id/reject`
+Driver rejects order. Returns it to queue (status `new`).
+
+**Response:** `{ "ok": true, "order": {...}, "message": "Order returned to queue" }`
+
+### `POST /api/driver/orders/:id/status`
+Update order status. Valid transitions: `assigned`→`on_route`→`arrived`→`completed`.
+
+**Request:** `{ "status": "arrived" }`
+
+**Response:** `{ "ok": true, "order": {...} }`
+
+### `POST /api/driver/location`
+Update driver location and optionally status.
+
+**Request:**
+```json
+{
+  "lat": 42.6977,
+  "lng": 23.3219,
+  "status": "online"
+}
+```
+
+**Response:** `{ "ok": true, "driver": {...} }`
+
 ## Error Model
 - `400` invalid request
 - `401` unauthorized
