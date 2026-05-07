@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   try {
     console.log("UPLOAD STEP 1 start");
 
     const formData = await request.formData();
-    console.log("UPLOAD STEP 2 formdata parsed");
+    console.log("UPLOAD STEP 2 formData parsed");
+
+    const file = formData.get("file") as File;
+    console.log("UPLOAD STEP 3 file:", !!file);
 
     // Log all keys in formdata
     const keys = Array.from(formData.keys());
     console.log("UPLOAD KEYS", keys);
     console.log("UPLOAD FORMDATA ENTRIES", keys.map(k => ({ key: k, type: typeof formData.get(k) })));
-
-    const file = formData.get("file") as File;
-    console.log("UPLOAD FILE EXISTS", !!file);
     console.log("UPLOAD FILE TYPE", typeof file);
     console.log("UPLOAD FILE instanceof File", file instanceof File);
     console.log("UPLOAD FILE details", file ? { name: file.name, size: file.size, type: file.type } : null);
