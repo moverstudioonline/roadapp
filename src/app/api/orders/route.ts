@@ -13,10 +13,10 @@ export async function POST(request: Request) {
   let body: any = null;
 
   try {
-    rawBody = await request.json();
+    console.log('STEP 1 start');
 
-    console.log('RAW BODY:', rawBody);
-    console.log('STEP 1 parsed body ok');
+    rawBody = await request.json();
+    console.log('STEP 2 body parsed', rawBody);
 
     // Normalize frontend payload variations to our expected shape
     body = {
@@ -57,9 +57,11 @@ export async function POST(request: Request) {
     console.log('STEP 2 validation passed');
 
     const supabase = await createServerSupabaseClient();
+    console.log('STEP 3 supabase created');
+
     const auth = await supabase.auth.getUser();
 
-    console.log('STEP 3 auth checked', {
+    console.log('STEP 4 auth result', {
       hasUser: !!auth.data.user,
       userId: auth.data.user?.id ?? null,
     });
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
       status: 'new',
     };
 
-    console.log('STEP 4 before insert', insertPayload);
+    console.log('STEP 5 before order insert', insertPayload);
     console.log('INSERTING ORDER:', insertPayload);
 
     const insert = await supabase
@@ -91,7 +93,7 @@ export async function POST(request: Request) {
       .select('id,status,created_at')
       .single();
 
-    console.log('STEP 5 insert result', insert);
+    console.log('STEP 6 order insert result', insert);
 
     if (insert.error) {
       console.error('SUPABASE INSERT ERROR:', insert.error);
@@ -101,6 +103,8 @@ export async function POST(request: Request) {
 
     console.log('ORDER CREATED:', insert.data);
 
+    console.log('STEP 7 before event insert');
+
     const orderEventInsert = await supabase.from('order_events').insert({
       order_id: insert.data.id,
       event_type: 'order_created',
@@ -108,11 +112,12 @@ export async function POST(request: Request) {
       created_by: auth.data.user?.id ?? null,
     });
 
-    console.log('ORDER EVENT INSERT RESULT:', orderEventInsert);
-    console.log('STEP 6 returning success');
+    console.log('STEP 8 event insert result', orderEventInsert);
+    console.log('STEP 9 returning success');
 
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
   } catch (err) {
+    console.error('FATAL POST /api/orders', err);
     console.error('ORDER CREATE ERROR:', err);
     console.error('RAW BODY AT ERROR:', rawBody);
     console.error('NORMALIZED BODY AT ERROR:', body);
