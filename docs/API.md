@@ -60,11 +60,56 @@ Sends through Viber first, then SMS fallback.
 
 ## Geo
 
-### `POST /api/geo/geocode` (planned)
-Address to coordinates via provider abstraction.
+### `POST /api/geo/geocode`
+Address ↔ coordinates via Nominatim (OpenStreetMap). Supports both forward and reverse geocoding.
 
-### `POST /api/geo/eta` (planned)
-ETA from routing provider.
+**Request (forward - address to coordinates):**
+```json
+{ "address": "бул. Витоша 100, София" }
+```
+
+**Request (reverse - coordinates to address):**
+```json
+{ "lat": 42.6977, "lng": 23.3219 }
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "result": {
+    "lat": 42.6858,
+    "lng": 23.3185,
+    "displayName": "булевард Витоша, 100...",
+    "address": { "road": "Витоша", "house_number": "100", "city": "София" }
+  }
+}
+```
+
+### `POST /api/geo/eta`
+Route duration and distance via OSRM (free routing engine).
+
+**Request:**
+```json
+{
+  "fromLat": 42.6977,
+  "fromLng": 23.3219,
+  "toLat": 42.6858,
+  "toLng": 23.3185
+}
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "eta": {
+    "durationSeconds": 420,
+    "durationText": "7 мин",
+    "distanceMeters": 2100
+  }
+}
+```
 
 ## Error Model
 - `400` invalid request

@@ -7,6 +7,10 @@ This project follows a simple Keep a Changelog style and Semantic Versioning int
 ## [Unreleased]
 
 ### Added
+- Geo API implementation with free providers:
+  - `POST /api/geo/geocode` - Nominatim geocoding (forward/reverse)
+  - `POST /api/geo/eta` - OSRM routing/ETA
+- Geo library modules: `src/lib/geo/nominatim.ts`, `src/lib/geo/osrm.ts`
 - Initial professional documentation baseline in `docs/`.
 
 ## [0.1.0] - 2026-05-07
