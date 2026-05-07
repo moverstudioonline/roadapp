@@ -47,3 +47,19 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
 }
+
+export async function GET() {
+  const supabase = await createServerSupabaseClient();
+  
+  // Fetch orders from database
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json(data);
+}
