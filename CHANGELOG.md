@@ -34,6 +34,11 @@ This project follows a simple Keep a Changelog style and Semantic Versioning int
   - `POST /api/geo/geocode` - Nominatim geocoding (forward/reverse)
   - `POST /api/geo/eta` - OSRM routing/ETA
 - Geo library modules: `src/lib/geo/nominatim.ts`, `src/lib/geo/osrm.ts`
+- Automated customer request page (`/(customer)/request`):
+  - Vehicle weight field for automatic heavy-duty truck filtering (>3.5t)
+  - Photo upload to Supabase Storage for driver preview
+  - 60-second automatic driver polling with status states (searching → assigned/failed)
+  - Real-time UI states: spinner during search, success/failure screens
 - Initial professional documentation baseline in `docs/`.
 
 ## [0.1.0] - 2026-05-07
