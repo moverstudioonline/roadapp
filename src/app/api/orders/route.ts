@@ -16,6 +16,7 @@ export async function POST(request: Request) {
     rawBody = await request.json();
 
     console.log('RAW BODY:', rawBody);
+    console.log('STEP 1 parsed body ok');
 
     // Normalize frontend payload variations to our expected shape
     body = {
@@ -53,8 +54,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
+    console.log('STEP 2 validation passed');
+
     const supabase = await createServerSupabaseClient();
     const auth = await supabase.auth.getUser();
+
+    console.log('STEP 3 auth checked', {
+      hasUser: !!auth.data.user,
+      userId: auth.data.user?.id ?? null,
+    });
 
     if (!auth.data.user) {
       console.warn('Unauthenticated order submission — proceeding as anonymous', { rawBody });
@@ -74,6 +82,7 @@ export async function POST(request: Request) {
       status: 'new',
     };
 
+    console.log('STEP 4 before insert', insertPayload);
     console.log('INSERTING ORDER:', insertPayload);
 
     const insert = await supabase
@@ -81,6 +90,8 @@ export async function POST(request: Request) {
       .insert(insertPayload)
       .select('id,status,created_at')
       .single();
+
+    console.log('STEP 5 insert result', insert);
 
     if (insert.error) {
       console.error('SUPABASE INSERT ERROR:', insert.error);
@@ -90,12 +101,15 @@ export async function POST(request: Request) {
 
     console.log('ORDER CREATED:', insert.data);
 
-    await supabase.from('order_events').insert({
+    const orderEventInsert = await supabase.from('order_events').insert({
       order_id: insert.data.id,
       event_type: 'order_created',
       payload: { source: 'customer_api' },
       created_by: auth.data.user?.id ?? null,
     });
+
+    console.log('ORDER EVENT INSERT RESULT:', orderEventInsert);
+    console.log('STEP 6 returning success');
 
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
   } catch (err) {
