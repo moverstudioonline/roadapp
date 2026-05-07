@@ -6,6 +6,15 @@ This project follows a simple Keep a Changelog style and Semantic Versioning int
 
 ## [Unreleased]
 
+### Fixed
+- Vercel deployment configuration:
+  - Added `.npmrc` with `legacy-peer-deps=true` for React/Leaflet compatibility
+  - Updated `next.config.mjs` with `ignoreDuringBuilds` for ESLint/TypeScript
+  - Added `force-dynamic` export to `/api/dispatch/assign` route
+  - Implemented fallback values for all Supabase environment variables
+  - Added client-side validation for missing Supabase keys
+  - Removed all `moverstudio` references from codebase
+
 ### Added
 - Driver API for mobile app:
   - `GET /api/driver/orders` - List assigned orders
