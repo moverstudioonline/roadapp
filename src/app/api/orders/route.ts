@@ -12,17 +12,47 @@ export async function POST(request: Request) {
   try {
     console.log('STEP 1 start');
 
-    const body = await request.json();
-    console.log('STEP 2 parsed body', body);
+    let body: any;
+
+    try {
+      body = await request.json();
+      console.log('STEP 2 parsed body', body);
+    } catch (e) {
+      console.error('JSON PARSE ERROR', e);
+
+      return NextResponse.json(
+        { error: 'json parse failed' },
+        { status: 400 }
+      );
+    }
+
+    console.log('STEP 3 before destructure');
+
+    const {
+      lat,
+      lng,
+      address,
+      auto_detected_lat,
+      auto_detected_lng,
+      location_manually_adjusted,
+      vehicle_weight_tons,
+      description,
+      photo_url,
+      phone,
+    } = body;
+
+    console.log('STEP 4 destructure ok');
 
     // Normalize frontend payload variations to our expected shape
     const normalizedBody = {
-      pickupAddress: body.pickupAddress ?? body.address ?? body.address_text ?? body.addressString ?? null,
-      pickupLat: body.pickupLat ?? body.lat ?? body.auto_detected_lat ?? null,
-      pickupLng: body.pickupLng ?? body.lng ?? body.auto_detected_lng ?? null,
-      notes: body.notes ?? body.description ?? body.note ?? "",
-      photo_url: body.photo_url ?? body.photoUrl ?? null,
-      phone: body.phone ?? null,
+      pickupAddress: body.pickupAddress ?? address ?? body.address_text ?? body.addressString ?? null,
+      pickupLat: body.pickupLat ?? lat ?? auto_detected_lat ?? null,
+      pickupLng: body.pickupLng ?? lng ?? auto_detected_lng ?? null,
+      notes: body.notes ?? description ?? body.note ?? "",
+      photo_url: photo_url ?? body.photoUrl ?? null,
+      phone: phone ?? body.phone ?? null,
+      location_manually_adjusted,
+      vehicle_weight_tons,
     } as {
       pickupAddress?: string | null;
       pickupLat?: number | string | null;
@@ -52,11 +82,11 @@ export async function POST(request: Request) {
     }
 
     const supabase = await createServerSupabaseClient();
-    console.log('STEP 3 supabase created');
+    console.log('STEP 5 before auth');
 
     const auth = await supabase.auth.getUser();
 
-    console.log('STEP 4 auth result', {
+    console.log('STEP 6 auth result', {
       hasUser: !!auth.data.user,
       userId: auth.data.user?.id ?? null,
     });
@@ -79,7 +109,7 @@ export async function POST(request: Request) {
       status: 'new',
     };
 
-    console.log('STEP 5 before order insert', insertPayload);
+    console.log('STEP 7 before order insert', insertPayload);
     console.log('INSERTING ORDER:', insertPayload);
 
     const insert = await supabase
@@ -88,7 +118,7 @@ export async function POST(request: Request) {
       .select('id,status,created_at')
       .single();
 
-    console.log('STEP 6 order insert result', insert);
+    console.log('STEP 8 order insert result', insert);
 
     if (insert.error) {
       console.error('SUPABASE INSERT ERROR:', insert.error);
@@ -98,7 +128,7 @@ export async function POST(request: Request) {
 
     console.log('ORDER CREATED:', insert.data);
 
-    console.log('STEP 7 before event insert');
+    console.log('STEP 9 before event insert');
 
     const orderEventInsert = await supabase.from('order_events').insert({
       order_id: insert.data.id,
@@ -107,8 +137,8 @@ export async function POST(request: Request) {
       created_by: auth.data.user?.id ?? null,
     });
 
-    console.log('STEP 8 event insert result', orderEventInsert);
-    console.log('STEP 9 returning success');
+    console.log('STEP 10 event insert result', orderEventInsert);
+    console.log('STEP 11 returning success');
 
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
   } catch (err) {
