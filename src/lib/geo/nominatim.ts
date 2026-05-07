@@ -20,7 +20,7 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult | G
 
   const response = await fetch(url.toString(), {
     headers: {
-      "User-Agent": "RoadAssistanceApp/1.0 (admin@moverstudio.online)",
+      "User-Agent": "RoadAssistanceApp/1.0",
     },
   });
 
@@ -57,7 +57,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<GeocodeR
 
   const response = await fetch(url.toString(), {
     headers: {
-      "User-Agent": "RoadAssistanceApp/1.0 (admin@moverstudio.online)",
+      "User-Agent": "RoadAssistanceApp/1.0",
     },
   });
 
