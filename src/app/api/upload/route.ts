@@ -8,11 +8,21 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     console.log("UPLOAD STEP 2 formdata parsed");
 
+    // Log all keys in formdata
+    const keys = Array.from(formData.keys());
+    console.log("UPLOAD KEYS", keys);
+    console.log("UPLOAD FORMDATA ENTRIES", keys.map(k => ({ key: k, type: typeof formData.get(k) })));
+
     const file = formData.get("file") as File;
+    console.log("UPLOAD FILE EXISTS", !!file);
+    console.log("UPLOAD FILE TYPE", typeof file);
+    console.log("UPLOAD FILE instanceof File", file instanceof File);
+    console.log("UPLOAD FILE details", file ? { name: file.name, size: file.size, type: file.type } : null);
+
     if (!file) {
-      console.error("UPLOAD ERROR: no file in formdata");
+      console.error("UPLOAD ERROR: no file in formdata", { availableKeys: keys });
       return NextResponse.json(
-        { error: "no file provided" },
+        { error: "no file provided", keys },
         { status: 400 }
       );
     }
@@ -31,16 +41,20 @@ export async function POST(request: Request) {
 
     // Upload to Supabase Storage in 'order-photos' bucket
     const fileName = `${Date.now()}-${file.name}`;
+    console.log("UPLOAD STEP 5.5 about to upload to bucket", { fileName, bufferSize: buffer.byteLength });
+
     const { data, error } = await supabase.storage
       .from("order-photos")
       .upload(fileName, buffer, {
         contentType: file.type,
       });
 
+    console.log("UPLOAD STEP 5.7 storage upload response", { hasData: !!data, hasError: !!error, error, data });
+
     if (error) {
       console.error("UPLOAD SUPABASE ERROR", error);
       return NextResponse.json(
-        { error: error.message },
+        { error: error.message, details: error },
         { status: 400 }
       );
     }
