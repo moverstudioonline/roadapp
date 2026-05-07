@@ -73,11 +73,11 @@ export async function suggestDrivers(
       status,
       current_lat,
       current_lng,
-      last_seen_at,
+      last_location_update,
       service_area_id,
-      profiles:profiles!inner(full_name, phone),
-      vehicles(id, plate, type),
-      orders!left(id, status, created_at)
+      profiles(full_name, phone),
+      vehicles(id, plate, type, max_load_capacity),
+      orders(id, status, created_at)
     `
     )
     .eq("status", "online");
@@ -97,7 +97,19 @@ export async function suggestDrivers(
   }
 
   // Process and score candidates
-  const candidates: DriverCandidate[] = drivers.map((d: any) => {
+  const candidates: DriverCandidate[] = drivers
+    .filter((d: any) => {
+      // Ensure driver has location data
+      if (d.current_lat == null || d.current_lng == null) {
+        console.warn(`Driver ${d.id} has no location data`, {
+          current_lat: d.current_lat,
+          current_lng: d.current_lng,
+        });
+        return false;
+      }
+      return true;
+    })
+    .map((d: any) => {
     const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
     const vehicles = Array.isArray(d.vehicles) ? d.vehicles : [];
     const vehicle = vehicles[0] || null;
