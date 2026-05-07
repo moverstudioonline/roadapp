@@ -9,23 +9,20 @@ type CreateOrderInput = {
 };
 
 export async function POST(request: Request) {
-  let rawBody: any = null;
-  let body: any = null;
-
   try {
     console.log('STEP 1 start');
 
-    rawBody = await request.json();
-    console.log('STEP 2 body parsed', rawBody);
+    const body = await request.json();
+    console.log('STEP 2 parsed body', body);
 
     // Normalize frontend payload variations to our expected shape
-    body = {
-      pickupAddress: rawBody.pickupAddress ?? rawBody.address ?? rawBody.address_text ?? rawBody.addressString ?? null,
-      pickupLat: rawBody.pickupLat ?? rawBody.lat ?? rawBody.auto_detected_lat ?? null,
-      pickupLng: rawBody.pickupLng ?? rawBody.lng ?? rawBody.auto_detected_lng ?? null,
-      notes: rawBody.notes ?? rawBody.description ?? rawBody.note ?? "",
-      photo_url: rawBody.photo_url ?? rawBody.photoUrl ?? null,
-      phone: rawBody.phone ?? null,
+    const normalizedBody = {
+      pickupAddress: body.pickupAddress ?? body.address ?? body.address_text ?? body.addressString ?? null,
+      pickupLat: body.pickupLat ?? body.lat ?? body.auto_detected_lat ?? null,
+      pickupLng: body.pickupLng ?? body.lng ?? body.auto_detected_lng ?? null,
+      notes: body.notes ?? body.description ?? body.note ?? "",
+      photo_url: body.photo_url ?? body.photoUrl ?? null,
+      phone: body.phone ?? null,
     } as {
       pickupAddress?: string | null;
       pickupLat?: number | string | null;
@@ -35,26 +32,24 @@ export async function POST(request: Request) {
       phone?: string | null;
     };
 
-    console.log('NORMALIZED BODY:', body);
+    console.log('NORMALIZED BODY:', normalizedBody);
     console.log('NORMALIZED TYPES:', {
-      pickupAddress: typeof body.pickupAddress,
-      pickupLat: typeof body.pickupLat,
-      pickupLng: typeof body.pickupLng,
-      notes: typeof body.notes,
-      photo_url: typeof body.photo_url,
+      pickupAddress: typeof normalizedBody.pickupAddress,
+      pickupLat: typeof normalizedBody.pickupLat,
+      pickupLng: typeof normalizedBody.pickupLng,
+      notes: typeof normalizedBody.notes,
+      photo_url: typeof normalizedBody.photo_url,
     });
 
     // Convert lat/lng to numbers if they are strings
-    const pickupLatNum = body.pickupLat == null ? null : Number(body.pickupLat);
-    const pickupLngNum = body.pickupLng == null ? null : Number(body.pickupLng);
+    const pickupLatNum = normalizedBody.pickupLat == null ? null : Number(normalizedBody.pickupLat);
+    const pickupLngNum = normalizedBody.pickupLng == null ? null : Number(normalizedBody.pickupLng);
 
     if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
-      console.error('VALIDATION ERROR: pickupLat/pickupLng missing or invalid', { pickupLat: body.pickupLat, pickupLng: body.pickupLng });
-      console.error('PARSED BODY BEFORE VALIDATION ERROR:', { rawBody, body });
+      console.error('VALIDATION ERROR: pickupLat/pickupLng missing or invalid', { pickupLat: normalizedBody.pickupLat, pickupLng: normalizedBody.pickupLng });
+      console.error('PARSED BODY BEFORE VALIDATION ERROR:', { body, normalizedBody });
       return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
-
-    console.log('STEP 2 validation passed');
 
     const supabase = await createServerSupabaseClient();
     console.log('STEP 3 supabase created');
@@ -67,20 +62,20 @@ export async function POST(request: Request) {
     });
 
     if (!auth.data.user) {
-      console.warn('Unauthenticated order submission — proceeding as anonymous', { rawBody });
+      console.warn('Unauthenticated order submission — proceeding as anonymous', { body, normalizedBody });
     }
 
     // Allow empty notes/description; store null if explicitly null
-    const notesToInsert = body.notes === null ? null : (body.notes ?? "");
+    const notesToInsert = normalizedBody.notes === null ? null : (normalizedBody.notes ?? "");
 
     const insertPayload = {
       customer_id: auth.data.user?.id ?? null,
-      pickup_address: body.pickupAddress ?? null,
+      pickup_address: normalizedBody.pickupAddress ?? null,
       pickup_lat: pickupLatNum,
       pickup_lng: pickupLngNum,
       notes: notesToInsert,
-      photo_url: body.photo_url ?? null,
-      phone: body.phone ?? null,
+      photo_url: normalizedBody.photo_url ?? null,
+      phone: normalizedBody.phone ?? null,
       status: 'new',
     };
 
@@ -117,10 +112,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, order: insert.data }, { status: 201 });
   } catch (err) {
-    console.error('FATAL POST /api/orders', err);
-    console.error('ORDER CREATE ERROR:', err);
-    console.error('RAW BODY AT ERROR:', rawBody);
-    console.error('NORMALIZED BODY AT ERROR:', body);
+    console.error('FATAL POST ERROR', err);
     console.error('ERROR DETAILS:', {
       message: err instanceof Error ? err.message : String(err),
       stack: err instanceof Error ? err.stack : null,
@@ -129,10 +121,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error: err instanceof Error ? err.message : String(err),
-        full: String(err),
+        error: err instanceof Error ? err.message : 'unknown',
       },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }
