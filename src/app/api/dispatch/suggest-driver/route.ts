@@ -3,15 +3,22 @@ import { suggestDrivers } from "@/lib/dispatch/suggest";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as {
-    pickupLat?: number;
-    pickupLng?: number;
-    orderId?: string;
-    serviceAreaId?: string;
-    limit?: number;
-  };
+  let body: any;
+  
+  try {
+    console.log('CONTENT TYPE:', request.headers.get('content-type'));
+    
+    body = await request.json();
+    console.log('ORDER BODY:', JSON.stringify(body, null, 2));
+  } catch (e) {
+    console.error('BODY PARSE ERROR:', e);
+    return NextResponse.json(
+      { error: 'Invalid request body' },
+      { status: 400 }
+    );
+  }
 
-  const { pickupLat, pickupLng, orderId } = body;
+  const { pickupLat, pickupLng, orderId, serviceAreaId, limit } = body;
 
   if (pickupLat == null || pickupLng == null) {
     return NextResponse.json(
