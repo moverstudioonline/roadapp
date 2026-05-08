@@ -131,12 +131,30 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   console.log("GET ORDERS START")
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get('id');
 
   const supabase = await createServerSupabaseClient();
 
-  // Fetch orders from database
+  // If id is provided, fetch single order (for polling)
+  if (id) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+
+    return Response.json(data);
+  }
+
+  // Otherwise fetch all orders (for dashboard)
   const { data, error } = await supabase
     .from('orders')
     .select('*')
