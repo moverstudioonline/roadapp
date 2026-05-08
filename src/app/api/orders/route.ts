@@ -74,15 +74,20 @@ export async function POST(req: Request) {
         // Race condition check: verify driver is still online and has no active orders
         const { data: driverCheck } = await supabase
           .from('drivers')
-          .select('status, orders!inner(id, status)')
+          .select('status')
           .eq('id', selected.driverId)
-          .eq('status', 'online')
           .single();
 
-        // Check if driver has active orders (assigned or on_route)
-        const activeOrders = driverCheck?.orders?.filter(
-          (o: any) => o.status === 'assigned' || o.status === 'on_route'
-        ) || [];
+        // If driver is online, fetch their active orders separately (no join)
+        let activeOrders: any[] = [];
+        if (driverCheck && driverCheck.status === 'online') {
+          const { data: driverOrders } = await supabase
+            .from('orders')
+            .select('id, status')
+            .eq('driver_id', selected.driverId)
+            .in('status', ['assigned', 'on_route']);
+          activeOrders = driverOrders || [];
+        }
 
         if (driverCheck && activeOrders.length === 0) {
           // Driver is available, assign them and mark driver as busy
