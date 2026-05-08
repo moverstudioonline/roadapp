@@ -126,6 +126,10 @@ export default function DispatcherDashboard() {
   // Get online drivers
   const onlineDrivers = drivers.filter((d) => d.status === "online");
 
+  const newCount = orders.filter((o) => o.status === "new").length;
+  const activeCount = orders.filter((o) => ["assigned", "on_route", "arrived"].includes(o.status)).length;
+  const doneCount = orders.filter((o) => o.status === "completed").length;
+
   // Handle assign driver
   const handleAssignDriver = async (driverId: string) => {
     if (!selectedOrder) return;
@@ -218,33 +222,54 @@ export default function DispatcherDashboard() {
 
   return (
     <main className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto p-4 md:p-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">Диспечърско табло</h1>
+      <nav className="bg-gray-900 text-white px-6 py-4 flex items-center justify-between">
+        <span className="text-xl font-bold">🚛 Road Dispatch</span>
+        <span className="text-sm text-gray-400">Диспечърско табло</span>
+      </nav>
 
-        {/* Tabs */}
-        <div className="flex gap-3 mb-6 border-b border-gray-200">
-          {[
-            { key: "new" as const, label: "Нови" },
-            { key: "active" as const, label: "Активни" },
-            { key: "completed" as const, label: "Завършени" },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setSelectedTab(tab.key)}
-              className={`px-4 py-2 font-medium border-b-2 transition ${
-                selectedTab === tab.key
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
+        {/* Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6">
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div className="text-2xl font-bold text-blue-700">{newCount}</div>
+            <div className="text-sm text-blue-600">Нови поръчки</div>
+          </div>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <div className="text-2xl font-bold text-amber-700">{activeCount}</div>
+            <div className="text-sm text-amber-600">Активни</div>
+          </div>
+          <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+            <div className="text-2xl font-bold text-green-700">{doneCount}</div>
+            <div className="text-sm text-green-600">Завършени</div>
+          </div>
         </div>
 
-        {/* Main Grid */}
+        {/* Tabs */}
+        <div className="mt-4">
+          <div className="flex gap-1 bg-gray-100 p-1 rounded-xl mb-4 max-w-md">
+            <button
+              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'new' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+              onClick={() => setSelectedTab('new')}
+            >
+              Нови
+            </button>
+            <button
+              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'active' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+              onClick={() => setSelectedTab('active')}
+            >
+              Активни
+            </button>
+            <button
+              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'completed' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+              onClick={() => setSelectedTab('completed')}
+            >
+              Завършени
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Orders Column */}
+          {/* Orders (2/3) */}
           <div className="lg:col-span-2">
             <h2 className="text-xl font-bold text-gray-900 mb-4">Поръчки</h2>
 
@@ -255,80 +280,37 @@ export default function DispatcherDashboard() {
             ) : (
               <div className="space-y-3">
                 {filteredOrders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition"
-                  >
-                    <div className="flex flex-col gap-3">
-                      {/* Header */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1">
-                          <div className="text-sm font-mono text-gray-500">#{order.id}</div>
-                          <div className="text-base font-semibold text-gray-900">
-                            {order.pickup_address || "Без адрес"}
-                          </div>
-                        </div>
-                        <div className={`px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap ${STATUS_COLORS[order.status]}`}>
-                          {STATUS_LABELS[order.status]}
-                        </div>
-                      </div>
+                  <div key={order.id} className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm">
+                    <div className="flex justify-between items-start mb-2">
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_COLORS[order.status]}`}>{STATUS_LABELS[order.status]}</span>
+                      <span className="text-xs text-gray-400">{new Date(order.created_at).toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
 
-                      {/* Details */}
-                      <div className="grid grid-cols-2 gap-2 text-sm text-gray-600">
-                        <div>
-                          <span className="text-gray-500">Телефон:</span> {order.phone || "—"}
-                        </div>
-                        <div>
-                          <span className="text-gray-500">Време:</span>{" "}
-                          {new Date(order.created_at).toLocaleTimeString("bg-BG", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </div>
-                      </div>
+                    <div className="text-sm font-medium text-gray-800 mb-1">📍 {order.pickup_address || 'Без адрес'}</div>
+                    <div className="text-sm text-gray-600 mb-1">📞 {order.phone || '—'}</div>
+                    <div className="text-sm text-gray-500 mb-3">{order.notes || ''}</div>
 
-                      {/* Driver Info */}
+                    <div className="flex items-center gap-2 mb-3">
                       {order.driver ? (
-                        <div className="bg-blue-50 p-2 rounded border border-blue-200 text-sm">
-                          <div className="font-medium text-blue-900">{order.driver.full_name}</div>
-                          <div className="text-blue-800">{order.driver.phone_number}</div>
-                          {order.driver.vehicle_type && (
-                            <div className="text-blue-700">{order.driver.vehicle_type}</div>
-                          )}
-                        </div>
-                      ) : order.status === "new" ? (
-                        <div className="bg-red-50 p-2 rounded border border-red-200 text-sm font-medium text-red-800">
-                          ❌ Без шофьор
-                        </div>
-                      ) : null}
-
-                      {/* Notes */}
-                      {order.notes && (
-                        <div className="text-sm text-gray-700 bg-gray-50 p-2 rounded">
-                          {order.notes}
-                        </div>
+                        <span className="text-green-600 text-sm font-medium">✓ {order.driver.full_name}</span>
+                      ) : (
+                        <span className="text-red-500 text-sm font-medium">✗ Без шофьор</span>
                       )}
+                    </div>
 
-                      {/* Actions */}
-                      {!["completed", "cancelled"].includes(order.status) && (
-                        <div className="flex gap-2 pt-2 border-t border-gray-200">
-                          <button
-                            onClick={() => {
-                              setSelectedOrder(order);
-                              setShowAssignModal(true);
-                            }}
-                            className="flex-1 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium text-sm"
-                          >
-                            Смени шофьор
-                          </button>
-                          <button
-                            onClick={() => handleCancelOrder(order.id)}
-                            className="flex-1 px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-medium text-sm"
-                          >
-                            Анулирай
-                          </button>
-                        </div>
-                      )}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => { setSelectedOrder(order); setShowAssignModal(true); }}
+                        className="flex-1 bg-blue-600 text-white text-sm py-2 rounded-lg hover:bg-blue-700"
+                      >
+                        Смени шофьор
+                      </button>
+                      <button
+                        onClick={() => handleCancelOrder(order.id)}
+                        className="px-3 py-2 border border-red-300 text-red-600 text-sm rounded-lg hover:bg-red-50"
+                      >
+                        Анулирай
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -336,44 +318,29 @@ export default function DispatcherDashboard() {
             )}
           </div>
 
-          {/* Drivers Column */}
+          {/* Drivers (1/3) */}
           <div className="lg:col-span-1">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900">Шофьори</h2>
-              <button
-                onClick={() => setShowAddDriverModal(true)}
-                className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 font-medium text-sm"
-              >
-                ➕ Добави
-              </button>
-            </div>
+            <button
+              onClick={() => setShowAddDriverModal(true)}
+              className="w-full bg-gray-900 text-white py-3 rounded-xl font-medium hover:bg-gray-700 mb-4"
+            >
+              + Добави шофьор
+            </button>
 
             {loadingDrivers ? (
               <div className="text-center py-8 text-gray-500">Зареждане...</div>
             ) : drivers.length === 0 ? (
               <div className="text-center py-8 text-gray-500">Няма шофьори</div>
             ) : (
-              <div className="space-y-2">
+              <div>
                 {drivers.map((driver) => (
-                  <div
-                    key={driver.id}
-                    className="bg-white border border-gray-200 rounded-lg p-3 text-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <div className="font-medium text-gray-900">{driver.full_name}</div>
-                      <div className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${DRIVER_STATUS_COLORS[driver.status]}`}>
-                        {driver.status === "online" ? "🟢 Онлайн" : driver.status === "busy" ? "🟡 Зает" : "⚫ Офлайн"}
-                      </div>
+                  <div key={driver.id} className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-medium text-gray-800">{driver.full_name}</span>
+                      <span className={`w-2 h-2 rounded-full ${driver.status === 'online' ? 'bg-green-500' : driver.status === 'busy' ? 'bg-amber-500' : 'bg-gray-400'}`}></span>
                     </div>
-                    <div className="text-gray-600">{driver.phone_number}</div>
-                    {driver.vehicle_type && (
-                      <div className="text-gray-500 text-xs mt-1">{driver.vehicle_type}</div>
-                    )}
-                    {driver.max_load_capacity && (
-                      <div className="text-gray-500 text-xs">
-                        Товароносимост: {driver.max_load_capacity} кг
-                      </div>
-                    )}
+                    <div className="text-sm text-gray-500">{driver.vehicle_type ? `🚛 ${driver.vehicle_type}` : ''}</div>
+                    <div className="text-sm text-gray-500">📞 {driver.phone_number}</div>
                   </div>
                 ))}
               </div>
