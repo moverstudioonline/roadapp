@@ -18,7 +18,7 @@ export type DriverCandidate = {
 export type SuggestDriversInput = {
   pickupLat: number;
   pickupLng: number;
-  serviceAreaId?: string;
+  vehicleWeightKg?: number | null;  // в килограми
   limit?: number;
 };
 
@@ -73,7 +73,9 @@ export async function suggestDrivers(
       current_lat,
       current_lng,
       full_name,
-      client_phone
+      phone_number,
+      vehicle_type,
+      max_load_capacity
     `)
     .eq("status", "online");
 
@@ -92,7 +94,17 @@ export async function suggestDrivers(
   const candidates: DriverCandidate[] = drivers
     .filter((d: any) => {
       // Ensure driver has location data
-      return d.current_lat != null && d.current_lng != null;
+      if (d.current_lat == null || d.current_lng == null) return false;
+
+      // Check load capacity if customer specified weight
+      if (input.vehicleWeightKg != null && d.max_load_capacity != null) {
+        const weightTons = input.vehicleWeightKg / 1000;
+        if (Number(d.max_load_capacity) < weightTons) {
+          return false; // Truck cannot lift the load
+        }
+      }
+
+      return true;
     })
     .map((d: any) => {
     // Calculate distance
@@ -112,7 +124,7 @@ export async function suggestDrivers(
     return {
       driverId: d.id,
       fullName: d.full_name || "",
-      phone: d.client_phone || "",
+      phone: d.phone_number || "",
       currentLat: d.current_lat,
       currentLng: d.current_lng,
       status: d.status,
@@ -120,7 +132,7 @@ export async function suggestDrivers(
       lastAssignmentAt: null,
       distanceKm,
       vehiclePlate: null,
-      vehicleType: null,
+      vehicleType: d.vehicle_type || null,
       score,
     };
   });

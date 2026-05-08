@@ -61,7 +61,12 @@ export async function POST(req: Request) {
     // Call matching engine directly (do not call the protected route)
     let assignedDriver: any = null;
     try {
-      const candidates = await suggestDrivers({ pickupLat: pickupLatNum, pickupLng: pickupLngNum, limit: 5 });
+      const candidates = await suggestDrivers({
+        pickupLat: pickupLatNum,
+        pickupLng: pickupLngNum,
+        vehicleWeightKg: body.vehicle_weight_kg ?? null,
+        limit: 5
+      });
 
       if (candidates && candidates.length > 0) {
         const selected = candidates[0];

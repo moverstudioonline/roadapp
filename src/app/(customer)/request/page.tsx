@@ -26,7 +26,7 @@ export default function CustomerRequestPage() {
   const [autoCoords, setAutoCoords] = useState({ lat: 0, lng: 0 }); // GPS detected
   const [manualCoords, setManualCoords] = useState({ lat: 0, lng: 0 }); // User selected
   const [phone, setPhone] = useState("");
-  const [weight, setWeight] = useState("");
+  const [weightKg, setWeightKg] = useState("");
   const [description, setDescription] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>("form");
@@ -90,7 +90,7 @@ export default function CustomerRequestPage() {
           auto_detected_lat: autoCoords.lat || null,
           auto_detected_lng: autoCoords.lng || null,
           location_manually_adjusted: autoCoords.lat !== manualCoords.lat || autoCoords.lng !== manualCoords.lng,
-          vehicle_weight_tons: parseFloat(weight) || null,
+          vehicle_weight_kg: parseFloat(weightKg) || null,
           description: description,
           photo_url: photoUrl,
           phone: phone,
@@ -217,13 +217,13 @@ export default function CustomerRequestPage() {
         </div>
 
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Тегло на превозното средство (тонове)</label>
+          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Тегло на превозното средство (кг)</label>
           <input
             type="number"
-            step="0.1"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            placeholder="Напр. 2.5"
+            step="100"
+            value={weightKg}
+            onChange={(e) => setWeightKg(e.target.value)}
+            placeholder="Напр. 2500"
             style={{ width: "100%", padding: 12, borderRadius: 8, border: "1px solid #d1d5db" }}
           />
           <small style={{ color: "#6b7280" }}>
