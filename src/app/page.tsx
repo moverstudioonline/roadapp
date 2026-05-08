@@ -39,7 +39,7 @@ export default function HomePage() {
               </a>
             </div>
 
-            <div className="space-y-2 text-sm text-slate-600">
+            <div className="space-y-2 text-sm text-white">
               <p>✓ Аварии и спукани гуми</p>
               <p>✓ Репатриране и буксиране</p>
               <p>✓ Пътна помощ със професионален подход</p>
