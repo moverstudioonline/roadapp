@@ -1,94 +1,98 @@
-const endpoints = [
-  // Auth
-  "POST /api/auth/request-otp",
-  "POST /api/auth/verify-otp",
-  // Orders
-  "POST /api/orders",
-  "GET  /api/orders?status=",
-  // Driver
-  "GET  /api/driver/orders",
-  "POST /api/driver/orders/:id/accept",
-  "POST /api/driver/orders/:id/reject",
-  "POST /api/driver/orders/:id/status",
-  "POST /api/driver/location",
-  // Dispatch
-  "POST /api/dispatch/suggest-driver",
-  "POST /api/dispatch/assign",
-  // Geo
-  "POST /api/geo/geocode",
-  "POST /api/geo/eta",
-];
-
-const links = [
-  { href: "/request", label: "Клиент - нова заявка (карта)" },
-  { href: "/dashboard", label: "Диспечърско табло" },
-];
-
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-white text-gray-900 antialiased">
-      <header className="bg-gradient-to-r from-slate-800 to-slate-700 text-white">
-        <div className="max-w-6xl mx-auto px-6 py-6 flex items-center gap-4">
-          <img src="/images/appblogo.ico" alt="App logo" className="w-14 h-14 object-contain rounded" />
-          <div>
-            <h1 className="text-2xl font-extrabold">Асоциация ПЪТНА ПОМОЩ - България</h1>
-            <p className="text-sm text-slate-200">Страница · Спешна пътна помощ</p>
-          </div>
-          <div className="ml-auto text-sm text-slate-200 hidden sm:flex flex-col items-end">
-            <span className="font-medium">088 808 0992</span>
-            <a href="mailto:office.appbg@gmail.com" className="text-slate-200 hover:underline">office.appbg@gmail.com</a>
-          </div>
-        </div>
-      </header>
+    <main className="min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,#f8fafc_0%,#eef2ff_52%,#e2e8f0_100%)] text-slate-900 antialiased">
+      <div className="absolute inset-x-0 top-0 h-80 bg-[linear-gradient(135deg,rgba(30,41,59,0.96),rgba(15,23,42,0.82))]" />
+      <div className="absolute left-[-6rem] top-24 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl" />
+      <div className="absolute right-[-4rem] top-44 h-72 w-72 rounded-full bg-sky-500/15 blur-3xl" />
 
-      <section className="relative bg-white">
-        <div className="max-w-6xl mx-auto px-6 py-16">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            <div className="space-y-6">
-              <h2 className="text-4xl font-extrabold text-slate-900">Денонощна Пътна Помощ</h2>
-              <p className="text-lg text-slate-600">Бърза и надеждна помощ на пътя — аварии, спукани гуми, репатриране и аварийни услуги.</p>
+      <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+        <header className="rounded-3xl border border-white/20 bg-slate-950/75 px-5 py-4 text-white shadow-2xl shadow-slate-950/20 backdrop-blur">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <img src="/images/appblogo.ico" alt="Асоциация ПЪТНА ПОМОЩ - България" className="h-14 w-14 rounded-2xl bg-white object-contain p-1 shadow-lg shadow-black/20" />
+              <div>
+                <p className="text-xs uppercase tracking-[0.28em] text-amber-200/80">Асоциация Пътна Помощ</p>
+                <h1 className="text-xl font-semibold sm:text-2xl">България</h1>
+              </div>
+            </div>
 
+            <div className="flex items-center gap-3 text-sm text-slate-200">
+              <span className="hidden rounded-full border border-white/15 bg-white/5 px-3 py-1.5 sm:inline-flex">24/7 дежурство</span>
+              <a href="tel:+359888080992" className="rounded-full border border-amber-300/40 bg-amber-400/15 px-4 py-2 font-semibold text-amber-100 transition hover:bg-amber-400/25">
+                088 808 0992
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <section className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:py-16">
+          <div className="space-y-8">
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-4 py-2 text-sm text-slate-700 shadow-sm backdrop-blur">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Бърза реакция, ясна комуникация, професионално обслужване
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="max-w-2xl text-4xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
+                Денонощна пътна помощ на един клик разстояние
+              </h2>
+              <p className="max-w-xl text-lg leading-8 text-slate-600 sm:text-xl">
+                Аварии, спукани гуми, репатриране и помощ на пътя с приоритет към бърза реакция и подреден процес.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <a
                 href="/request"
-                className="inline-block bg-amber-600 text-white text-xl font-semibold px-8 py-4 rounded-xl shadow-lg hover:bg-amber-700 transition"
-                aria-label="Отиди към заявка"
+                className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 px-8 py-5 text-xl font-bold text-white shadow-[0_18px_40px_rgba(194,65,12,0.28)] transition hover:-translate-y-0.5 hover:from-amber-400 hover:to-orange-500"
               >
                 Денонощна Пътна Помощ
               </a>
 
-              <div className="mt-6 text-sm text-slate-600 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">Телефон:</span>
-                  <a href="tel:+359888080992" className="text-amber-600">088 808 0992</a>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">Email:</span>
-                  <a href="mailto:office.appbg@gmail.com" className="text-amber-600">office.appbg@gmail.com</a>
-                </div>
-                <div className="text-slate-400">© Асоциация ПЪТНА ПОМОЩ - България</div>
-              </div>
+              <a
+                href="tel:+359888080992"
+                className="inline-flex items-center justify-center rounded-2xl border border-slate-300 bg-white px-7 py-5 text-base font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
+              >
+                Обади се: 088 808 0992
+              </a>
             </div>
 
-            <div className="flex items-center justify-center">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur">
+                <div className="text-sm font-semibold text-slate-500">Дежурство</div>
+                <div className="mt-1 text-lg font-bold text-slate-900">24/7</div>
+              </div>
+              <div className="rounded-2xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur">
+                <div className="text-sm font-semibold text-slate-500">Оперативност</div>
+                <div className="mt-1 text-lg font-bold text-slate-900">Бърза реакция</div>
+              </div>
+              <div className="rounded-2xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur">
+                <div className="text-sm font-semibold text-slate-500">Контакт</div>
+                <div className="mt-1 text-lg font-bold text-slate-900">Един ясен номер</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative">
+            <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-amber-500/15 via-white/50 to-sky-500/10 blur-2xl" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.14)]">
+              <div className="border-b border-slate-100 px-6 py-4">
+                <div className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Пътна помощ</div>
+                <div className="mt-1 text-2xl font-extrabold text-slate-900">Готови за реакция по всяко време</div>
+              </div>
               <img
                 src="/images/appb_1_11zon.jpg"
-                alt="Road assistance"
-                className="w-full h-auto rounded-xl shadow-2xl object-cover"
+                alt="Асоциация ПЪТНА ПОМОЩ - България"
+                className="h-full w-full object-cover"
               />
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer className="border-t mt-12">
-        <div className="max-w-5xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="text-sm text-gray-600">Асоциация ПЪТНА ПОМОЩ - България</div>
-          <div className="flex gap-4">
-            <a href="https://bapp-pi.vercel.app/dashboard" className="text-sm text-gray-700 hover:underline">Административен панел</a>
-            <a href="/request" className="text-sm text-gray-700 hover:underline">Нова заявка</a>
-          </div>
-        </div>
-      </footer>
+        <footer className="pb-2 pt-6 text-center text-sm text-slate-500">
+          Асоциация ПЪТНА ПОМОЩ - България
+        </footer>
+      </div>
     </main>
   );
 }
