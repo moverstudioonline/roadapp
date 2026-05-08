@@ -2,10 +2,6 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { suggestDrivers } from "@/lib/dispatch/suggest";
 
-type CreateOrderInput = {
-  pickupAddress?: string;
-};
-
 export async function POST(req: Request) {
   try {
     const body = await req.json()
@@ -28,7 +24,7 @@ export async function POST(req: Request) {
     const pickupLngNum = lng != null ? Number(lng) : null;
 
     if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
-      return Response.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
+      return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
     const supabase = await createServerSupabaseClient();
@@ -59,7 +55,7 @@ export async function POST(req: Request) {
       .single();
 
     if (insertError) {
-      return Response.json({ error: insertError.message }, { status: 500 });
+      return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
     // Call matching engine directly (do not call the protected route)
@@ -111,10 +107,10 @@ export async function POST(req: Request) {
     // Return the created order (or updated order if assigned)
     const { data: finalOrder } = await supabase.from('orders').select('*').eq('id', createdOrder.id).single();
 
-    return Response.json({ ok: true, order: finalOrder, assignedDriver });
+    return NextResponse.json({ ok: true, order: finalOrder, assignedDriver });
 
   } catch (err) {
-    return Response.json({ error: String(err) }, { status: 500 });
+    return NextResponse.json({ error: String(err) }, { status: 500 });
   }
 }
 
@@ -133,10 +129,10 @@ export async function GET(request: Request) {
       .single();
 
     if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return Response.json(data);
+    return NextResponse.json(data);
   }
 
   // Otherwise fetch all orders (for dashboard)
@@ -146,8 +142,8 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: false });
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return Response.json(data);
+  return NextResponse.json(data);
 }
