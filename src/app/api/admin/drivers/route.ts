@@ -30,21 +30,21 @@ export async function POST(request: Request) {
       phone_number: string;
       vehicle_type: string;
       max_load_capacity: number;
+      email: string;
     };
 
-    const { full_name, phone_number, vehicle_type, max_load_capacity } = body;
+    const { full_name, phone_number, vehicle_type, max_load_capacity, email } = body;
 
     // Validate required fields
-    if (!full_name || !phone_number || !vehicle_type) {
+    if (!full_name || !phone_number || !vehicle_type || !email) {
       return NextResponse.json(
-        { error: "full_name, phone_number, vehicle_type are required" },
+        { error: "full_name, phone_number, vehicle_type, email are required" },
         { status: 400 }
       );
     }
 
     // Generate random 8-char password
     const generatedPassword = Math.random().toString(36).slice(-8);
-    const email = `${phone_number}@driver.bapp.bg`;
 
     const supabase = await createServerSupabaseAdminClient();
 
