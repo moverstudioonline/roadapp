@@ -18,6 +18,7 @@ export type DriverCandidate = {
 export type SuggestDriversInput = {
   pickupLat: number;
   pickupLng: number;
+  serviceAreaId?: string | number | null;
   vehicleWeightKg?: number | null;  // в килограми
   limit?: number;
 };

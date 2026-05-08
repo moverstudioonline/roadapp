@@ -313,13 +313,14 @@ function DriverMap({ driverLat, driverLng }: DriverMapProps) {
   const mapInstanceRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!mapRef.current) return;
+    const container = mapRef.current;
+    if (!container) return;
 
     // Import Leaflet dynamically
     import("leaflet").then((L) => {
       // Initialize map if not already done
       if (!mapInstanceRef.current) {
-        const map = L.map(mapRef.current).setView([driverLat, driverLng], 15);
+        const map = L.map(container).setView([driverLat, driverLng], 15);
         
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: '&copy; OpenStreetMap contributors',
