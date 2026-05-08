@@ -30,7 +30,7 @@ export default function DriverLoginPage() {
       }
 
       // Success - redirect to driver dashboard
-      router.push("/driver/dashboard");
+      router.push("/driver/driver");
     } catch (err) {
       setError("Възникна грешка при вход");
       setLoading(false);

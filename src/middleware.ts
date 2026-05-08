@@ -35,7 +35,7 @@ export async function middleware(request: NextRequest) {
 
   // Redirect logged-in drivers away from login page
   if (path === '/driver/login' && user) {
-    return NextResponse.redirect(new URL('/driver/dashboard', request.url));
+    return NextResponse.redirect(new URL('/driver/driver', request.url));
   }
 
   return response;
