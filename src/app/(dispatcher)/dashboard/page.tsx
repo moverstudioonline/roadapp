@@ -310,7 +310,7 @@ export default function DispatcherDashboard() {
                       )}
 
                       {/* Actions */}
-                      {order.status === "new" && (
+                      {!["completed", "cancelled"].includes(order.status) && (
                         <div className="flex gap-2 pt-2 border-t border-gray-200">
                           <button
                             onClick={() => {

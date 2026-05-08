@@ -48,7 +48,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json() as {
+    const supabase = await createServerSupabaseAdminClient();
+    const body = (await request.json()) as {
       orderId: string;
       driverId?: string | null;
       status?: string;
@@ -63,18 +64,33 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const supabase = await createServerSupabaseAdminClient();
+    // Вземи текущата поръчка
+    const { data: existingOrder } = await supabase
+      .from("orders")
+      .select("driver_id, status")
+      .eq("id", orderId)
+      .single();
 
-    // Build update payload
-    const updatePayload: any = {};
-    if (driverId !== undefined) {
-      updatePayload.driver_id = driverId;
-    }
-    if (status !== undefined) {
-      updatePayload.status = status;
+    if (!existingOrder) {
+      return NextResponse.json(
+        { error: "Поръчката не е намерена" },
+        { status: 404 }
+      );
     }
 
-    if (Object.keys(updatePayload).length === 0) {
+    // Не позволявай промяна на вече завършени/анулирани
+    if (["completed", "cancelled"].includes(existingOrder.status)) {
+      return NextResponse.json(
+        { error: "Поръчката е приключена" },
+        { status: 400 }
+      );
+    }
+
+    const updateData: any = {};
+    if (status !== undefined) updateData.status = status;
+    if (driverId !== undefined) updateData.driver_id = driverId;
+
+    if (Object.keys(updateData).length === 0) {
       return NextResponse.json(
         { error: "No fields to update" },
         { status: 400 }
@@ -83,16 +99,38 @@ export async function PATCH(request: Request) {
 
     const { data: updatedOrder, error } = await supabase
       .from("orders")
-      .update(updatePayload)
+      .update(updateData)
       .eq("id", orderId)
-      .select("*, driver:driver_id(full_name, phone_number, vehicle_type)")
+      .select()
       .single();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(updatedOrder);
+    // При анулиране — освободи шофьора
+    if (status === "cancelled" && existingOrder.driver_id) {
+      await supabase
+        .from("drivers")
+        .update({ status: "online" })
+        .eq("id", existingOrder.driver_id);
+    }
+
+    // При смяна на шофьор — стария става online, новия busy
+    if (driverId && driverId !== existingOrder.driver_id) {
+      if (existingOrder.driver_id) {
+        await supabase
+          .from("drivers")
+          .update({ status: "online" })
+          .eq("id", existingOrder.driver_id);
+      }
+      await supabase
+        .from("drivers")
+        .update({ status: "busy" })
+        .eq("id", driverId);
+    }
+
+    return NextResponse.json({ ok: true, order: updatedOrder });
   } catch (err) {
     return NextResponse.json(
       { error: String(err) },
