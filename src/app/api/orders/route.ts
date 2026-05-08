@@ -134,7 +134,7 @@ export async function GET(request: Request) {
   if (id) {
     const { data, error } = await supabase
       .from('orders')
-      .select('*')
+      .select('*, driver:driver_id(full_name, phone_number, vehicle_type, current_lat, current_lng)')
       .eq('id', id)
       .single();
 

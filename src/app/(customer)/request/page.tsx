@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState, useEffect } from "react";
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
@@ -22,6 +23,12 @@ const Map = dynamic(() => import("@/components/maps/MapComponent"), {
 
 type Status = "form" | "submitting" | "searching" | "assigned" | "failed";
 
+type DriverInfo = {
+  full_name: string;
+  phone_number: string;
+  vehicle_type: string | null;
+};
+
 export default function CustomerRequestPage() {
   const [autoCoords, setAutoCoords] = useState({ lat: 0, lng: 0 }); // GPS detected
   const [manualCoords, setManualCoords] = useState({ lat: 0, lng: 0 }); // User selected
@@ -31,6 +38,7 @@ export default function CustomerRequestPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>("form");
   const [orderId, setOrderId] = useState<string | null>(null);
+  const [driverInfo, setDriverInfo] = useState<DriverInfo | null>(null);
   const [gpsStatus, setGpsStatus] = useState<"loading" | "granted" | "denied" | "unavailable">("loading");
 
   // Auto-detect location on page load
@@ -128,6 +136,13 @@ export default function CustomerRequestPage() {
       const data = await res.json();
       
       if (data.status === "assigned" || data.status === "on_route" || data.driver_id) {
+        if (data.driver) {
+          setDriverInfo({
+            full_name: data.driver.full_name,
+            phone_number: data.driver.phone_number,
+            vehicle_type: data.driver.vehicle_type
+          });
+        }
         setStatus("assigned");
         return;
       }
@@ -169,10 +184,67 @@ export default function CustomerRequestPage() {
 
   if (status === "assigned") {
     return (
-      <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
+      <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh", maxWidth: 500, margin: "0 auto", padding: 16 }}>
         <div style={{ fontSize: 48 }}>✅</div>
         <h2>Шофьорът е намерен!</h2>
         <p>Ще получите SMS/Viber с детайли за шофьора и ETA.</p>
+        
+        {driverInfo && (
+          <div style={{ width: "100%", padding: 16, background: "#f0f9ff", borderRadius: 12, border: "1px solid #bfdbfe" }}>
+            <h3 style={{ marginTop: 0, marginBottom: 8, fontSize: 16, fontWeight: 600 }}>Информация за шофьора:</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div>
+                <strong>Име:</strong> {driverInfo.full_name}
+              </div>
+              <div>
+                <strong>Телефон:</strong> {driverInfo.phone_number}
+              </div>
+              {driverInfo.vehicle_type && (
+                <div>
+                  <strong>Тип превозно средство:</strong> {driverInfo.vehicle_type}
+                </div>
+              )}
+            </div>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+              <a 
+                href={`tel:+359${driverInfo.phone_number.replace(/^0/, '')}`}
+                style={{ 
+                  padding: "12px 16px", 
+                  background: "#10b981", 
+                  color: "white", 
+                  border: "none", 
+                  borderRadius: 8, 
+                  cursor: "pointer",
+                  textAlign: "center",
+                  textDecoration: "none",
+                  fontWeight: 500
+                }}
+              >
+                📞 Обади се на шофьора
+              </a>
+              {orderId && (
+                <Link 
+                  href={`/track/${orderId}`}
+                  style={{ 
+                    padding: "12px 16px", 
+                    background: "#2563eb", 
+                    color: "white", 
+                    border: "none", 
+                    borderRadius: 8, 
+                    cursor: "pointer",
+                    textAlign: "center",
+                    textDecoration: "none",
+                    fontWeight: 500
+                  }}
+                >
+                  🗺️ Проследи поръчката
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+        
         {orderId && (
           <div style={{ padding: 12, background: "#dcfce7", borderRadius: 8, color: "#166534" }}>
             Заявка #{orderId} - приета
