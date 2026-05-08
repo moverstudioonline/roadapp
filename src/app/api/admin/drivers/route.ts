@@ -42,33 +42,57 @@ export async function POST(request: Request) {
       );
     }
 
-    // Generate password
+    // Generate random 8-char password
     const generatedPassword = Math.random().toString(36).slice(-8);
+    const email = `${phone_number}@driver.bapp.bg`;
 
     const supabase = await createServerSupabaseAdminClient();
 
-    // Insert driver directly (no auth needed)
-    const { data: driver, error } = await supabase
+    // Step 1: Create Supabase auth user
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email,
+      password: generatedPassword,
+      email_confirm: true,
+    });
+
+    if (authError || !authData.user) {
+      return NextResponse.json(
+        { error: `Auth user creation failed: ${authError?.message}` },
+        { status: 500 }
+      );
+    }
+
+    const userId = authData.user.id;
+
+    // Step 2: Insert driver with user_id
+    const { data: driver, error: driverError } = await supabase
       .from("drivers")
       .insert({
+        user_id: userId,
         full_name,
         phone_number,
         vehicle_type,
         max_load_capacity: max_load_capacity ?? null,
-        status: "offline", // Default status
+        status: "offline",
         current_lat: null,
         current_lng: null,
       })
       .select("*")
       .single();
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (driverError) {
+      // Rollback: delete auth user if driver insert fails
+      await supabase.auth.admin.deleteUser(userId);
+      return NextResponse.json(
+        { error: `Driver insert failed: ${driverError.message}` },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
       driver,
       generatedPassword,
+      email,
     });
   } catch (err) {
     return NextResponse.json(
