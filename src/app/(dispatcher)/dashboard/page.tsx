@@ -319,7 +319,7 @@ export default function DispatcherDashboard() {
           </div>
 
           {/* Drivers (1/3) */}
-          <div className="lg:col-span-1">
+          <aside className="lg:col-span-1 lg:border-l lg:border-gray-200 lg:pl-6">
             <button
               onClick={() => setShowAddDriverModal(true)}
               className="w-full bg-gray-900 text-white py-3 rounded-xl font-medium hover:bg-gray-700 mb-4"
@@ -336,8 +336,10 @@ export default function DispatcherDashboard() {
                 {drivers.map((driver) => (
                   <div key={driver.id} className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="font-medium text-gray-800">{driver.full_name}</span>
-                      <span className={`w-2 h-2 rounded-full ${driver.status === 'online' ? 'bg-green-500' : driver.status === 'busy' ? 'bg-amber-500' : 'bg-gray-400'}`}></span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-medium text-gray-800">{driver.full_name}</span>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${DRIVER_STATUS_COLORS[driver.status]}`}>{driver.status === 'online' ? '🟢 Онлайн' : driver.status === 'busy' ? '🟡 Зает' : '⚫ Офлайн'}</span>
+                      </div>
                     </div>
                     <div className="text-sm text-gray-500">{driver.vehicle_type ? `🚛 ${driver.vehicle_type}` : ''}</div>
                     <div className="text-sm text-gray-500">📞 {driver.phone_number}</div>
@@ -345,7 +347,7 @@ export default function DispatcherDashboard() {
                 ))}
               </div>
             )}
-          </div>
+          </aside>
         </div>
       </div>
 
