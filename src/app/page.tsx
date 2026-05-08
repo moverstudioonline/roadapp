@@ -61,9 +61,14 @@ export default function HomePage() {
         {/* Footer */}
         <footer className="border-t border-white/30 pt-6 text-center">
           <p className="text-sm font-semibold text-white">Асоциация ПЪТНА ПОМОЩ - България • Денонощна пътна помощ 24/7</p>
-          <a href="https://bapp-pi.vercel.app/dashboard" target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-semibold text-amber-300 transition hover:text-amber-200 hover:underline">
-            вход админ →
-          </a>
+          <div className="mt-2 flex items-center justify-center gap-4">
+            <a href="https://bapp-pi.vercel.app/dashboard" target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-amber-300 transition hover:text-amber-200 hover:underline">
+              вход админ →
+            </a>
+            <a href="/driver/login" className="inline-block text-xs font-semibold text-emerald-300 transition hover:text-emerald-200 hover:underline">
+              Вход за шофьори 🚗
+            </a>
+          </div>
         </footer>
       </div>
     </main>
