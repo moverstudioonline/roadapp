@@ -64,6 +64,13 @@ export async function suggestDrivers(
 
   const { data: drivers, error } = await query;
 
+  console.error('SUGGEST DEBUG:', {
+    driversCount: drivers?.length,
+    error: error?.message,
+    pickupLat: input.pickupLat,
+    pickupLng: input.pickupLng,
+  });
+
   if (error) {
     console.error('Failed to fetch drivers:', error.message);
     throw new Error(`Failed to fetch drivers: ${error.message}`);
