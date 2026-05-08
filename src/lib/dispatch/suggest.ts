@@ -126,6 +126,11 @@ export async function suggestDrivers(
       score,
     };
   });
+  console.error('CANDIDATES:', candidates.map(c => ({
+    id: c.driverId,
+    distanceKm: c.distanceKm,
+    score: c.score
+  })));
 
   // Sort by score descending and return top N
   return candidates
