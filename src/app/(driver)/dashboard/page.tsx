@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+type Driver = {
+  id: string;
+  full_name: string;
+  phone_number: string;
+  status: string;
+};
+
+type Order = {
+  id: string;
+  status: string;
+  pickup_address: string | null;
+  phone: string | null;
+  vehicle_weight_kg: number | null;
+  notes: string | null;
+};
+
+export default function DriverDashboardPage() {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [driver, setDriver] = useState<Driver | null>(null);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [isOnline, setIsOnline] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchProfile = async () => {
+    try {
+      const res = await fetch("/api/driver/me");
+      if (res.ok) {
+        const data = await res.json();
+        setDriver(data);
+        setIsOnline(data?.status === "available" || data?.status === "online");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const fetchActiveOrder = async () => {
+    try {
+      const res = await fetch("/api/driver/orders/active");
+      if (res.ok) {
+        const data = await res.json();
+        setActiveOrder(data || null);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      await Promise.all([fetchProfile(), fetchActiveOrder()]);
+      setLoading(false);
+    };
+    load();
+  }, []);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/driver/login");
+  };
+
+  const toggleOnline = async () => {
+    setActionLoading(true);
+    try {
+      const newStatus = isOnline ? "offline" : "available";
+      const res = await fetch("/api/driver/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        setIsOnline(!isOnline);
+        await fetchProfile();
+      } else {
+        setError("Възникна грешка при смяна на статуса");
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Възникна грешка при смяна на статуса");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const updateOrderStatus = async (status: string) => {
+    if (!activeOrder) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/orders/${activeOrder.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        await fetchActiveOrder();
+      } else {
+        setError("Възникна грешка при обновяване на статуса");
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Възникна грешка при обновяване на статуса");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center text-slate-500">Зареждане...</div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-gradient-to-br from-slate-100 to-white px-4 py-6">
+      <div className="mx-auto max-w-xl">
+        <header className="mb-6 flex items-center justify-between">
+          <div>
+            <div className="text-sm text-slate-500">Добро утро,</div>
+            <h1 className="text-2xl font-bold">{driver?.full_name ?? "Шофьор"} 🚗</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleLogout}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Изход
+            </button>
+          </div>
+        </header>
+
+        <section className="mb-6">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={toggleOnline}
+              disabled={actionLoading}
+              className={`flex-1 rounded-2xl px-4 py-4 text-lg font-semibold transition ${
+                isOnline ? "bg-emerald-600 text-white" : "bg-gray-200 text-slate-700"
+              }`}
+            >
+              {isOnline ? "Онлайн" : "Офлайн"}
+            </button>
+          </div>
+        </section>
+
+        <section>
+          {activeOrder ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 font-semibold text-slate-900">Активна поръчка</div>
+              <div className="text-sm text-slate-600">📍 {activeOrder.pickup_address || "Без адрес"}</div>
+              <div className="mt-2 text-sm text-slate-600">📞 Клиент: {activeOrder.phone}</div>
+              <div className="mt-2 text-sm text-slate-600">⚖️ Тегло: {activeOrder.vehicle_weight_kg ?? "—"} кг</div>
+              {activeOrder.notes && <div className="mt-2 text-sm text-slate-600">📝 {activeOrder.notes}</div>}
+
+              <div className="mt-4 flex gap-3">
+                {activeOrder.status === "assigned" && (
+                  <button
+                    onClick={() => updateOrderStatus("on_route")}
+                    disabled={actionLoading}
+                    className="flex-1 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    В движение
+                  </button>
+                )}
+
+                {activeOrder.status === "on_route" && (
+                  <button
+                    onClick={() => updateOrderStatus("arrived")}
+                    disabled={actionLoading}
+                    className="flex-1 rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+                  >
+                    Пристигнах
+                  </button>
+                )}
+
+                {activeOrder.status !== "completed" && (
+                  <button
+                    onClick={() => updateOrderStatus("completed")}
+                    disabled={actionLoading}
+                    className="flex-1 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    Завърши
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center shadow-sm">
+              <div className="text-lg font-semibold text-slate-900">Чакаме нова поръчка... 📡</div>
+              <div className="mt-3 h-2 w-24 mx-auto animate-pulse rounded-full bg-sky-200" />
+            </div>
+          )}
+        </section>
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
