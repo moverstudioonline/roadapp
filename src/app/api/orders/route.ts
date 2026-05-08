@@ -30,17 +30,22 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
+  console.log("GET ORDERS START")
+
   const supabase = await createServerSupabaseClient();
-  
+
   // Fetch orders from database
   const { data, error } = await supabase
     .from('orders')
     .select('*')
     .order('created_at', { ascending: false });
 
+  console.log("ORDERS DATA", data)
+  console.log("ORDERS ERROR", error)
+
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(data);
+  return Response.json(data);
 }
