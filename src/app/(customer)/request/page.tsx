@@ -58,6 +58,20 @@ export default function CustomerRequestPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate phone
+    if (!phone || phone.trim().length < 6) {
+      alert("Моля, въведете валиден телефонен номер");
+      return;
+    }
+
+    // Validate weight
+    if (!weightKg || parseFloat(weightKg) <= 0) {
+      alert("Моля, въведете тегло на превозното средство");
+      return;
+    }
+
+    // Validate coordinates
     if (!manualCoords.lat || !manualCoords.lng) {
       alert("Моля, изчакайте да се определи местоположението или маркирайте на картата");
       return;
@@ -235,13 +249,14 @@ export default function CustomerRequestPage() {
         </div>
 
         <div>
-          <label className="mb-2 block font-semibold text-gray-700">Тегло на превозното средство (кг)</label>
+          <label className="mb-2 block font-semibold text-gray-700">Тегло на превозното средство (кг) *</label>
           <input
             type="number"
             step="100"
             value={weightKg}
             onChange={(e) => setWeightKg(e.target.value)}
             placeholder="Напр. 2500"
+            required
             className="w-full rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
           <small className="mt-1 block text-gray-500">
