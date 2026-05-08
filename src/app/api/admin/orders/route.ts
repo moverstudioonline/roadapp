@@ -1,6 +1,25 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
+function haversineDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 export async function GET() {
   try {
     const supabase = await createServerSupabaseAdminClient();
@@ -53,9 +72,10 @@ export async function PATCH(request: Request) {
       orderId: string;
       driverId?: string | null;
       status?: string;
+      transferToNextNearest?: boolean;
     };
 
-    const { orderId, driverId, status } = body;
+    const { orderId, driverId, status, transferToNextNearest } = body;
 
     if (!orderId) {
       return NextResponse.json(
@@ -67,7 +87,7 @@ export async function PATCH(request: Request) {
     // Вземи текущата поръчка
     const { data: existingOrder } = await supabase
       .from("orders")
-      .select("driver_id, status")
+      .select("driver_id, status, pickup_lat, pickup_lng, vehicle_weight_kg, vehicle_weight_tons")
       .eq("id", orderId)
       .single();
 
@@ -84,6 +104,99 @@ export async function PATCH(request: Request) {
         { error: "Поръчката е приключена" },
         { status: 400 }
       );
+    }
+
+    if (transferToNextNearest) {
+      if (!existingOrder.driver_id) {
+        return NextResponse.json(
+          { error: "Поръчката не е зачислена към шофьор" },
+          { status: 400 }
+        );
+      }
+
+      const pickupLat = Number(existingOrder.pickup_lat);
+      const pickupLng = Number(existingOrder.pickup_lng);
+
+      if (isNaN(pickupLat) || isNaN(pickupLng)) {
+        return NextResponse.json(
+          { error: "Липсват валидни координати за поръчката" },
+          { status: 400 }
+        );
+      }
+
+      const orderWeightKg =
+        existingOrder.vehicle_weight_kg != null
+          ? Number(existingOrder.vehicle_weight_kg)
+          : existingOrder.vehicle_weight_tons != null
+            ? Number(existingOrder.vehicle_weight_tons) * 1000
+            : null;
+
+      const { data: onlineDrivers, error: driversError } = await supabase
+        .from("drivers")
+        .select("id, current_lat, current_lng, max_load_capacity")
+        .eq("status", "online");
+
+      if (driversError) {
+        return NextResponse.json({ error: driversError.message }, { status: 500 });
+      }
+
+      const candidates = (onlineDrivers || [])
+        .filter((driver: any) => {
+          if (driver.id === existingOrder.driver_id) return false;
+          if (driver.current_lat == null || driver.current_lng == null) return false;
+
+          if (orderWeightKg != null && driver.max_load_capacity != null) {
+            return Number(driver.max_load_capacity) > orderWeightKg;
+          }
+
+          return true;
+        })
+        .map((driver: any) => ({
+          ...driver,
+          distanceKm: haversineDistanceKm(
+            pickupLat,
+            pickupLng,
+            Number(driver.current_lat),
+            Number(driver.current_lng)
+          ),
+        }))
+        .sort((a: any, b: any) => a.distanceKm - b.distanceKm);
+
+      if (candidates.length === 0) {
+        return NextResponse.json(
+          { error: "Няма подходящ наличен шофьор за прехвърляне" },
+          { status: 404 }
+        );
+      }
+
+      const nextDriver = candidates[0];
+
+      const { data: updatedOrder, error: transferError } = await supabase
+        .from("orders")
+        .update({ driver_id: nextDriver.id })
+        .eq("id", orderId)
+        .select()
+        .single();
+
+      if (transferError) {
+        return NextResponse.json({ error: transferError.message }, { status: 500 });
+      }
+
+      await supabase
+        .from("drivers")
+        .update({ status: "online" })
+        .eq("id", existingOrder.driver_id);
+
+      await supabase
+        .from("drivers")
+        .update({ status: "busy" })
+        .eq("id", nextDriver.id);
+
+      return NextResponse.json({
+        ok: true,
+        order: updatedOrder,
+        transferredToDriverId: nextDriver.id,
+      });
     }
 
     const updateData: any = {};

@@ -73,6 +73,7 @@ export default function DispatcherDashboard() {
   const [newDriverType, setNewDriverType] = useState("TRUCK");
   const [newDriverCapacity, setNewDriverCapacity] = useState("");
   const [addingDriver, setAddingDriver] = useState(false);
+  const [transferringOrderId, setTransferringOrderId] = useState<string | null>(null);
 
   // Fetch orders
   const fetchOrders = useCallback(async () => {
@@ -295,6 +296,36 @@ export default function DispatcherDashboard() {
     }
   };
 
+  // Handle transfer order to next nearest eligible driver
+  const handleTransferOrder = async (orderId: string) => {
+    if (!confirm("Да прехвърля ли поръчката към следващия най-близък шофьор?")) return;
+
+    setTransferringOrderId(orderId);
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          transferToNextNearest: true,
+        }),
+      });
+
+      if (res.ok) {
+        await fetchOrders();
+        await fetchDrivers();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data?.error || "Неуспешно прехвърляне на поръчката");
+      }
+    } catch (err) {
+      console.error("Failed to transfer order:", err);
+      alert("Възникна грешка при прехвърлянето");
+    } finally {
+      setTransferringOrderId(null);
+    }
+  };
+
   // Handle add driver
   const handleAddDriver = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -461,27 +492,51 @@ export default function DispatcherDashboard() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2">
-                        <button
-                          onClick={() => handleStartOrder(order)}
-                          disabled={!order.driver_id || order.status === "on_route" || order.status === "arrived"}
-                          className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300"
-                        >
-                          Изпълнява се
-                        </button>
-                        <button
-                          onClick={() => handleCancelOrder(order.id)}
-                          className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
-                        >
-                          Анулиране
-                        </button>
-                        <button
-                          onClick={() => handleCompleteOrder(order.id)}
-                          className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                        >
-                          Завършена
-                        </button>
-                      </div>
+                      {order.driver_id ? (
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <button
+                            onClick={() => handleStartOrder(order)}
+                            disabled={order.status === "on_route" || order.status === "arrived"}
+                            className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300"
+                          >
+                            Изпълнява се
+                          </button>
+                          <button
+                            onClick={() => handleCancelOrder(order.id)}
+                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                          >
+                            Анулиране
+                          </button>
+                          <button
+                            onClick={() => handleCompleteOrder(order.id)}
+                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Завършена
+                          </button>
+                          <button
+                            onClick={() => handleTransferOrder(order.id)}
+                            disabled={transferringOrderId === order.id}
+                            className="rounded-lg bg-indigo-600 px-2 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                          >
+                            {transferringOrderId === order.id ? "Прехв..." : "Прехвърляне"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <button
+                            onClick={() => handleCancelOrder(order.id)}
+                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                          >
+                            Анулиране
+                          </button>
+                          <button
+                            onClick={() => handleCompleteOrder(order.id)}
+                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Завършена
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </article>
                 ))}
