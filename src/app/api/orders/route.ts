@@ -7,12 +7,8 @@ type CreateOrderInput = {
 };
 
 export async function POST(req: Request) {
-  console.log("STEP 1 start")
-
   try {
     const body = await req.json()
-
-    console.log("BODY:", body)
 
     // Extract fields
     const {
@@ -32,7 +28,6 @@ export async function POST(req: Request) {
     const pickupLngNum = lng != null ? Number(lng) : null;
 
     if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
-      console.error('VALIDATION ERROR: invalid coords', { lat, lng });
       return Response.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
@@ -57,40 +52,31 @@ export async function POST(req: Request) {
       status: 'new',
     };
 
-    console.log('INSERT PAYLOAD', insertPayload);
-
     const { data: createdOrder, error: insertError } = await supabase
       .from('orders')
       .insert(insertPayload)
       .select('*')
       .single();
 
-    console.log('ORDER INSERT RESULT', { createdOrder, insertError });
-
     if (insertError) {
-      console.error('SUPABASE INSERT ERROR', insertError);
-      return Response.json({ error: insertError.message, details: insertError }, { status: 500 });
+      return Response.json({ error: insertError.message }, { status: 500 });
     }
 
     // Call matching engine directly (do not call the protected route)
     let assignedDriver: any = null;
     try {
       const candidates = await suggestDrivers({ pickupLat: pickupLatNum, pickupLng: pickupLngNum, limit: 5 });
-      console.log('SUGGEST CANDIDATES', candidates?.length);
 
       if (candidates && candidates.length > 0) {
         const selected = candidates[0];
-        console.log('SELECTED CANDIDATE', selected);
 
         // Race condition check: verify driver is still online and has no active orders
-        const { data: driverCheck, error: driverCheckError } = await supabase
+        const { data: driverCheck } = await supabase
           .from('drivers')
           .select('status, orders!inner(id, status)')
           .eq('id', selected.driverId)
           .eq('status', 'online')
           .single();
-
-        console.log('DRIVER CHECK RESULT', { driverCheck, driverCheckError });
 
         // Check if driver has active orders (assigned or on_route)
         const activeOrders = driverCheck?.orders?.filter(
@@ -107,42 +93,19 @@ export async function POST(req: Request) {
             .select('*')
             .single();
 
-          console.log('ORDER UPDATE RESULT', { updatedOrder, updateError });
-
-          if (updateError) {
-            console.error('ORDER UPDATE ERROR', updateError);
-          } else {
+          if (!updateError) {
             // Mark driver as busy to prevent double booking
-            const { error: driverUpdateError } = await supabase
+            await supabase
               .from('drivers')
               .update({ status: 'busy' })
               .eq('id', selected.driverId);
 
-            if (driverUpdateError) {
-              console.error('DRIVER STATUS UPDATE ERROR', driverUpdateError);
-            } else {
-              console.log('DRIVER MARKED AS BUSY', selected.driverId);
-            }
             assignedDriver = selected;
           }
-        } else {
-          console.warn('DRIVER NO LONGER AVAILABLE', { driverId: selected.driverId, activeOrders: activeOrders.length });
         }
       }
     } catch (err) {
-      console.error('SUGGEST DRIVERS ERROR', err);
-    }
-
-    // Optionally insert an order event for created/assigned
-    try {
-      await supabase.from('order_events').insert({
-        order_id: createdOrder.id,
-        event_type: assignedDriver ? 'order_assigned' : 'order_created',
-        payload: assignedDriver ? { driver: assignedDriver } : {},
-        created_by: auth.data.user?.id ?? null,
-      });
-    } catch (e) {
-      console.warn('Failed to insert order_event', e);
+      // Silent fail - driver assignment is optional
     }
 
     // Return the created order (or updated order if assigned)
@@ -151,20 +114,11 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, order: finalOrder, assignedDriver });
 
   } catch (err) {
-    console.error("ORDERS API ERROR:", err)
-
-    return Response.json(
-      {
-        error: String(err),
-      },
-      { status: 500 }
-    )
+    return Response.json({ error: String(err) }, { status: 500 });
   }
 }
 
 export async function GET(request: Request) {
-  console.log("GET ORDERS START")
-
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
@@ -190,9 +144,6 @@ export async function GET(request: Request) {
     .from('orders')
     .select('*')
     .order('created_at', { ascending: false });
-
-  console.log("ORDERS DATA", data)
-  console.log("ORDERS ERROR", error)
 
   if (error) {
     return Response.json({ error: error.message }, { status: 500 });

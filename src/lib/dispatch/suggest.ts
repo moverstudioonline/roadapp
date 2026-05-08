@@ -61,7 +61,6 @@ function calculateScore(
 export async function suggestDrivers(
   input: SuggestDriversInput
 ): Promise<DriverCandidate[]> {
-  console.log('SUGGEST DRIVERS START', input);
   const supabase = await createServerSupabaseAdminClient();
   const limit = input.limit ?? 3;
 
@@ -89,47 +88,20 @@ export async function suggestDrivers(
 
   const { data: drivers, error } = await query;
 
-  console.log('DRIVERS QUERY RESULT', { count: drivers?.length, error: error?.message });
-
   if (error) {
-    console.error('DRIVERS QUERY ERROR', error);
+    console.error('Failed to fetch drivers:', error.message);
     throw new Error(`Failed to fetch drivers: ${error.message}`);
   }
 
   if (!drivers || drivers.length === 0) {
-    console.warn('NO DRIVERS FOUND');
     return [];
   }
-
-  // Debug: Log order coordinates
-  console.log('ORDER:', {
-    lat: input.pickupLat,
-    lng: input.pickupLng,
-    type: typeof input.pickupLat,
-  });
-
-  // Debug: Log driver coordinates
-  drivers.forEach((driver: any) => {
-    console.log('DRIVER:', {
-      id: driver.id,
-      lat: driver.current_lat,
-      lng: driver.current_lng,
-      type: typeof driver.current_lat,
-    });
-  });
 
   // Process and score candidates
   const candidates: DriverCandidate[] = drivers
     .filter((d: any) => {
       // Ensure driver has location data
-      if (d.current_lat == null || d.current_lng == null) {
-        console.warn(`Driver ${d.id} has no location data`, {
-          current_lat: d.current_lat,
-          current_lng: d.current_lng,
-        });
-        return false;
-      }
-      return true;
+      return d.current_lat != null && d.current_lng != null;
     })
     .map((d: any) => {
     const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
@@ -161,18 +133,9 @@ export async function suggestDrivers(
     const lat2 = Number(d.current_lat);
     const lng2 = Number(d.current_lng);
 
-    console.log('CONVERT:', { lat1, lng1, lat2, lng2 });
-
     let distanceKm: number | null = null;
-    if (lat1 != null && lng1 != null && lat2 != null && lng2 != null && !isNaN(lat1) && !isNaN(lng1) && !isNaN(lat2) && !isNaN(lng2)) {
+    if (!isNaN(lat1) && !isNaN(lng1) && !isNaN(lat2) && !isNaN(lng2)) {
       distanceKm = haversineDistance(lat1, lng1, lat2, lng2);
-    }
-
-    if (distanceKm !== null && isNaN(distanceKm)) {
-      console.error(`Distance calculation resulted in NaN for driver ${d.id}`, {
-        lat1, lng1, lat2, lng2, distanceKm
-      });
-      distanceKm = null;
     }
 
     const score = calculateScore(distanceKm, activeOrders.length, lastAssignmentMinutes);
