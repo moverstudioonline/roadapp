@@ -25,7 +25,7 @@ export default function HomePage() {
               <div className="inline-flex rounded-full bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-900">
                 ✓ 24/7 дежурство, бърза реакция
               </div>
-              <h2 className="text-4xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl md:text-6xl">
+              <h2 className="text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl md:text-6xl">
                 Денонощна пътна помощ
               </h2>
             </div>
@@ -37,14 +37,6 @@ export default function HomePage() {
               >
                 🚗 Нова заявка
               </a>
-              <a
-                href="https://bapp-pi.vercel.app/dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-950 bg-white px-8 py-6 text-lg font-bold text-slate-950 shadow-lg transition hover:bg-slate-50"
-              >
-                📊 Диспечърско табло
-              </a>
             </div>
 
             <div className="space-y-2 text-sm text-slate-600">
@@ -55,7 +47,7 @@ export default function HomePage() {
           </div>
 
           <div className="relative hidden md:block">
-            <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-amber-400/20 via-white/50 to-sky-400/15 blur-3xl" />
+            <div className="absolute -inset-6 roundwhite bg-gradient-to-br from-amber-400/20 via-white/50 to-sky-400/15 blur-3xl" />
             <div className="relative overflow-hidden rounded-[2.5rem] border-2 border-white/80 bg-white shadow-[0_32px_100px_rgba(15,23,42,0.16)]">
               <img
                 src="/images/appb_1_11zon.jpg"
@@ -67,8 +59,11 @@ export default function HomePage() {
         </section>
 
         {/* Footer */}
-        <footer className="border-t border-white/30 pt-6 text-center text-sm font-semibold text-slate-500">
-          Асоциация ПЪТНА ПОМОЩ - България • Денонощна пътна помощ 24/7
+        <footer className="border-t border-white/30 pt-6 text-center">
+          <p className="text-sm font-semibold text-white">Асоциация ПЪТНА ПОМОЩ - България • Денонощна пътна помощ 24/7</p>
+          <a href="https://bapp-pi.vercel.app/dashboard" target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-semibold text-amber-300 transition hover:text-amber-200 hover:underline">
+            вход админ →
+          </a>
         </footer>
       </div>
     </main>
