@@ -102,11 +102,15 @@ export default function CustomerRequestPage() {
       }
 
       const orderData = await orderRes.json();
-      setOrderId(orderData.id);
+      const newOrderId = orderData.order?.id || orderData.id;
+      if (!newOrderId) {
+        throw new Error("No order ID in response");
+      }
+      setOrderId(newOrderId);
       setStatus("searching");
 
       // 3. Start automatic driver search (60 second polling)
-      pollForDriver(orderData.id);
+      pollForDriver(newOrderId);
     } catch (err) {
       console.error(err);
       setStatus("failed");
@@ -123,7 +127,7 @@ export default function CustomerRequestPage() {
       const res = await fetch(`/api/orders?id=${id}`);
       const data = await res.json();
       
-      if (data.status === "ASSIGNED" || data.status === "ACCEPTED") {
+      if (data.status === "assigned" || data.status === "on_route" || data.driver_id) {
         setStatus("assigned");
         return;
       }
