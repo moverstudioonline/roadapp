@@ -23,7 +23,21 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  const path = request.nextUrl.pathname;
+
+  // Protect driver routes
+  if (path.startsWith('/driver') && path !== '/driver/login') {
+    if (!user) {
+      return NextResponse.redirect(new URL('/driver/login', request.url));
+    }
+  }
+
+  // Redirect logged-in drivers away from login page
+  if (path === '/driver/login' && user) {
+    return NextResponse.redirect(new URL('/driver/dashboard', request.url));
+  }
+
   return response;
 }
 
