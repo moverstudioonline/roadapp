@@ -67,6 +67,7 @@ export default function DispatcherDashboard() {
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
   const [newDriverName, setNewDriverName] = useState("");
   const [newDriverPhone, setNewDriverPhone] = useState("");
+  const [newDriverEmail, setNewDriverEmail] = useState("");
   const [newDriverType, setNewDriverType] = useState("TRUCK");
   const [newDriverCapacity, setNewDriverCapacity] = useState("");
   const [addingDriver, setAddingDriver] = useState(false);
@@ -186,7 +187,7 @@ export default function DispatcherDashboard() {
   const handleAddDriver = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!newDriverName || !newDriverPhone || !newDriverType) {
+    if (!newDriverName || !newDriverPhone || !newDriverEmail || !newDriverType) {
       alert("Моля, попълнете всички полета");
       return;
     }
@@ -200,6 +201,7 @@ export default function DispatcherDashboard() {
         body: JSON.stringify({
           full_name: newDriverName,
           phone_number: newDriverPhone,
+          email: newDriverEmail,
           vehicle_type: newDriverType,
           max_load_capacity: newDriverCapacity ? parseInt(newDriverCapacity) : null,
         }),
@@ -211,6 +213,7 @@ export default function DispatcherDashboard() {
         setShowPasswordModal(true);
         setNewDriverName("");
         setNewDriverPhone("");
+        setNewDriverEmail("");
         setNewDriverType("TRUCK");
         setNewDriverCapacity("");
         setShowAddDriverModal(false);
@@ -489,6 +492,18 @@ export default function DispatcherDashboard() {
                     value={newDriverPhone}
                     onChange={(e) => setNewDriverPhone(e.target.value)}
                     placeholder="089xxxxxxx"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">Имейл *</label>
+                  <input
+                    type="email"
+                    value={newDriverEmail}
+                    onChange={(e) => setNewDriverEmail(e.target.value)}
+                    placeholder="ivan@gmail.com"
                     className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
                     required
                   />
