@@ -130,6 +130,12 @@ export default function DispatcherDashboard() {
   const activeCount = orders.filter((o) => ["assigned", "on_route", "arrived"].includes(o.status)).length;
   const doneCount = orders.filter((o) => o.status === "completed").length;
 
+  const tabItems = [
+    { id: "new", label: "Нови", count: newCount, accent: "from-amber-500 to-orange-600" },
+    { id: "active", label: "Активни", count: activeCount, accent: "from-sky-500 to-blue-600" },
+    { id: "completed", label: "Завършени", count: doneCount, accent: "from-emerald-500 to-teal-600" },
+  ] as const;
+
   // Handle assign driver
   const handleAssignDriver = async (driverId: string) => {
     if (!selectedOrder) return;
@@ -221,289 +227,352 @@ export default function DispatcherDashboard() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <nav className="bg-gray-900 text-white px-6 py-4 flex items-center justify-between">
-        <span className="text-xl font-bold">🚛 Road Dispatch</span>
-        <span className="text-sm text-gray-400">Диспечърско табло</span>
-      </nav>
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_#1e293b_0,_#0f172a_32%,_#e2e8f0_100%)] text-slate-900">
+      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.72)_35%,rgba(226,232,240,0.98)_100%)]" />
+      <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+        <header className="rounded-[1.75rem] border border-white/10 bg-slate-950/85 px-5 py-4 text-white shadow-2xl shadow-slate-950/30 backdrop-blur md:px-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-2xl ring-1 ring-white/10">
+                🚛
+              </div>
+              <div>
+                <div className="text-xs uppercase tracking-[0.28em] text-sky-200/70">Road Dispatch</div>
+                <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Диспечърско табло</h1>
+                <p className="mt-1 text-sm text-slate-300">Управление на поръчки, шофьори и назначения в реално време</p>
+              </div>
+            </div>
 
-      <div className="max-w-7xl mx-auto p-4 md:p-6">
-        {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <div className="text-2xl font-bold text-blue-700">{newCount}</div>
-            <div className="text-sm text-blue-600">Нови поръчки</div>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <div className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-slate-200">
+                Нови: <span className="font-semibold text-white">{newCount}</span>
+              </div>
+              <div className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-slate-200">
+                Активни: <span className="font-semibold text-white">{activeCount}</span>
+              </div>
+              <div className="rounded-full border border-white/10 bg-emerald-400/10 px-3 py-2 text-emerald-100">
+                Live refresh на 15 сек.
+              </div>
+            </div>
           </div>
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <div className="text-2xl font-bold text-amber-700">{activeCount}</div>
-            <div className="text-sm text-amber-600">Активни</div>
-          </div>
-          <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-            <div className="text-2xl font-bold text-green-700">{doneCount}</div>
-            <div className="text-sm text-green-600">Завършени</div>
-          </div>
-        </div>
+        </header>
 
-        {/* Tabs */}
-        <div className="mt-4">
-          <div className="flex gap-1 bg-gray-100 p-1 rounded-xl mb-4 max-w-md">
-            <button
-              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'new' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
-              onClick={() => setSelectedTab('new')}
-            >
-              Нови
-            </button>
-            <button
-              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'active' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
-              onClick={() => setSelectedTab('active')}
-            >
-              Активни
-            </button>
-            <button
-              className={`flex-1 py-2 rounded-lg text-sm font-medium ${selectedTab === 'completed' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
-              onClick={() => setSelectedTab('completed')}
-            >
-              Завършени
-            </button>
-          </div>
-        </div>
+        <section className="mt-5 grid gap-4 sm:grid-cols-3">
+          {tabItems.map((item) => {
+            const active = selectedTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setSelectedTab(item.id)}
+                className={`group rounded-[1.5rem] border p-4 text-left shadow-lg transition-all duration-200 ${
+                  active
+                    ? "border-white/60 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]"
+                    : "border-white/30 bg-white/70 hover:-translate-y-0.5 hover:bg-white"
+                }`}
+              >
+                <div className={`inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-semibold text-white ${item.accent}`}>
+                  {item.label}
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-3">
+                  <div>
+                    <div className="text-4xl font-black tracking-tight text-slate-950">{item.count}</div>
+                    <div className="mt-1 text-sm text-slate-500">Поръчки в момента</div>
+                  </div>
+                  <div className="rounded-2xl bg-slate-950/5 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    {active ? "Активен филтър" : "Филтър"}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Orders (2/3) */}
-          <div className="lg:col-span-2 pb-8 lg:pb-0">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">📦 Поръчки</h2>
+        <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
+          <div className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.14)] backdrop-blur md:p-6">
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-2xl font-black tracking-tight text-slate-950">📦 Поръчки</h2>
+                <p className="mt-1 text-sm text-slate-500">Избрани според текущия таб</p>
+              </div>
+              <div className="rounded-full bg-slate-950/5 px-4 py-2 text-sm font-semibold text-slate-700">
+                Общо {filteredOrders.length}
+              </div>
+            </div>
 
             {loadingOrders ? (
-              <div className="text-center py-8 text-gray-500">Зареждане...</div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {[0, 1, 2, 3].map((index) => (
+                  <div key={index} className="h-44 animate-pulse rounded-[1.5rem] bg-slate-100" />
+                ))}
+              </div>
             ) : filteredOrders.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">Няма поръчки</div>
+              <div className="rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center text-slate-500">
+                Няма поръчки в този филтър
+              </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid gap-4 xl:grid-cols-2">
                 {filteredOrders.map((order) => (
-                  <div key={order.id} className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm">
-                    <div className="flex justify-between items-start mb-2">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_COLORS[order.status]}`}>{STATUS_LABELS[order.status]}</span>
-                      <span className="text-xs text-gray-400">{new Date(order.created_at).toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' })}</span>
+                  <article key={order.id} className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${STATUS_COLORS[order.status]}`}>
+                        {STATUS_LABELS[order.status]}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {new Date(order.created_at).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" })}
+                      </div>
                     </div>
 
-                    <div className="text-sm font-medium text-gray-800 mb-1">📍 {order.pickup_address || 'Без адрес'}</div>
-                    <div className="text-sm text-gray-600 mb-1">📞 {order.phone || '—'}</div>
-                    <div className="text-sm text-gray-500 mb-3">{order.notes || ''}</div>
+                    <div className="mt-4 space-y-2">
+                      <div className="text-base font-semibold text-slate-900">📍 {order.pickup_address || "Без адрес"}</div>
+                      <div className="text-sm text-slate-600">📞 {order.phone || "—"}</div>
+                      {order.notes && <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">{order.notes}</div>}
+                    </div>
 
-                    <div className="flex items-center gap-2 mb-3">
+                    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm">
                       {order.driver ? (
-                        <span className="text-green-600 text-sm font-medium">✓ {order.driver.full_name}</span>
+                        <span className="font-semibold text-emerald-700">✓ {order.driver.full_name}</span>
                       ) : (
-                        <span className="text-red-500 text-sm font-medium">✗ Без шофьор</span>
+                        <span className="font-semibold text-rose-600">✗ Без шофьор</span>
                       )}
+                      <span className="text-slate-500">ID {order.id.slice(0, 8)}</span>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="mt-4 flex gap-3">
                       <button
-                        onClick={() => { setSelectedOrder(order); setShowAssignModal(true); }}
-                        className="flex-1 bg-blue-600 text-white text-sm py-2 rounded-lg hover:bg-blue-700"
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowAssignModal(true);
+                        }}
+                        className="flex-1 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
                       >
                         Смени шофьор
                       </button>
                       <button
                         onClick={() => handleCancelOrder(order.id)}
-                        className="px-3 py-2 border border-red-300 text-red-600 text-sm rounded-lg hover:bg-red-50"
+                        className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-100"
                       >
                         Анулирай
                       </button>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Drivers (1/3) */}
-          <aside className="lg:col-span-1 lg:border-l lg:border-gray-200 lg:pl-6 border-t lg:border-t-0 pt-8 lg:pt-0 mt-6 lg:mt-0">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">🚗 Шофьори</h2>
-            <button
-              onClick={() => setShowAddDriverModal(true)}
-              className="w-full bg-gray-900 text-white py-3 rounded-xl font-medium hover:bg-gray-700 mb-4"
-            >
-              + Добави шофьор
-            </button>
+          <aside className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.14)] backdrop-blur md:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-black tracking-tight text-slate-950">🚗 Шофьори</h2>
+                <p className="mt-1 text-sm text-slate-500">Онлайн, заети и офлайн статути</p>
+              </div>
+              <button
+                onClick={() => setShowAddDriverModal(true)}
+                className="rounded-2xl bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition hover:bg-amber-400"
+              >
+                + Добави
+              </button>
+            </div>
 
             {loadingDrivers ? (
-              <div className="text-center py-8 text-gray-500">Зареждане...</div>
+              <div className="space-y-3">
+                {[0, 1, 2].map((index) => (
+                  <div key={index} className="h-24 animate-pulse rounded-[1.25rem] bg-slate-100" />
+                ))}
+              </div>
             ) : drivers.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">Няма шофьори</div>
+              <div className="rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center text-slate-500">
+                Няма шофьори
+              </div>
             ) : (
-              <div>
+              <div className="space-y-3">
                 {drivers.map((driver) => (
-                  <div key={driver.id} className="bg-white rounded-xl border border-gray-200 p-4 mb-3 shadow-sm">
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium text-gray-800">{driver.full_name}</span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${DRIVER_STATUS_COLORS[driver.status]}`}>{driver.status === 'online' ? '🟢 Онлайн' : driver.status === 'busy' ? '🟡 Зает' : '⚫ Офлайн'}</span>
+                  <div key={driver.id} className="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-slate-900">{driver.full_name}</div>
+                        <div className="mt-1 text-sm text-slate-500">📞 {driver.phone_number}</div>
                       </div>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${DRIVER_STATUS_COLORS[driver.status]}`}>
+                        {driver.status === "online" ? "🟢 Онлайн" : driver.status === "busy" ? "🟡 Зает" : "⚫ Офлайн"}
+                      </span>
                     </div>
-                    <div className="text-sm text-gray-500">{driver.vehicle_type ? `🚛 ${driver.vehicle_type}` : ''}</div>
-                    <div className="text-sm text-gray-500">📞 {driver.phone_number}</div>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                      {driver.vehicle_type && <span className="rounded-full bg-slate-100 px-3 py-1">🚛 {driver.vehicle_type}</span>}
+                      {driver.max_load_capacity && <span className="rounded-full bg-slate-100 px-3 py-1">⚖️ {driver.max_load_capacity} кг</span>}
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </aside>
-        </div>
-      </div>
+        </section>
 
-      {/* Assign Driver Modal */}
-      {showAssignModal && selectedOrder && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Избери онлайн шофьор</h3>
-
-            {onlineDrivers.length === 0 ? (
-              <div className="py-4 text-center text-gray-500">Няма онлайн шофьори</div>
-            ) : (
-              <div className="space-y-2 max-h-96 overflow-y-auto mb-4">
-                {onlineDrivers.map((driver) => (
-                  <button
-                    key={driver.id}
-                    onClick={() => handleAssignDriver(driver.id)}
-                    className="w-full p-3 text-left border border-gray-300 rounded hover:bg-blue-50 transition"
-                  >
-                    <div className="font-medium text-gray-900">{driver.full_name}</div>
-                    <div className="text-sm text-gray-600">{driver.phone_number}</div>
-                    {driver.vehicle_type && (
-                      <div className="text-sm text-gray-500">{driver.vehicle_type}</div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <button
-              onClick={() => setShowAssignModal(false)}
-              className="w-full px-4 py-2 bg-gray-300 text-gray-900 rounded hover:bg-gray-400 font-medium"
-            >
-              Затвори
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Add Driver Modal */}
-      {showAddDriverModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Добави нов шофьор</h3>
-
-            <form onSubmit={handleAddDriver} className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Име *
-                </label>
-                <input
-                  type="text"
-                  value={newDriverName}
-                  onChange={(e) => setNewDriverName(e.target.value)}
-                  placeholder="Иван Петров"
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Телефон *
-                </label>
-                <input
-                  type="tel"
-                  value={newDriverPhone}
-                  onChange={(e) => setNewDriverPhone(e.target.value)}
-                  placeholder="089xxxxxxx"
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Тип превозно средство *
-                </label>
-                <select
-                  value={newDriverType}
-                  onChange={(e) => setNewDriverType(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  required
-                >
-                  <option value="TRUCK">Камион</option>
-                  <option value="VAN">Минибус</option>
-                  <option value="CAR">Кола</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Товароносимост (кг)
-                </label>
-                <input
-                  type="number"
-                  value={newDriverCapacity}
-                  onChange={(e) => setNewDriverCapacity(e.target.value)}
-                  placeholder="5000"
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-2 border-t border-gray-200">
+        {showAssignModal && selectedOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-2xl rounded-[2rem] border border-white/20 bg-white p-6 shadow-2xl shadow-slate-950/30 md:p-7">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-black tracking-tight text-slate-950">Избери онлайн шофьор</h3>
+                  <p className="mt-1 text-sm text-slate-500">{selectedOrder.pickup_address || "Без адрес"}</p>
+                </div>
                 <button
-                  type="submit"
-                  disabled={addingDriver}
-                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-medium disabled:opacity-50"
-                >
-                  {addingDriver ? "Добавяне..." : "Добави"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddDriverModal(false)}
-                  className="flex-1 px-4 py-2 bg-gray-300 text-gray-900 rounded hover:bg-gray-400 font-medium"
+                  onClick={() => setShowAssignModal(false)}
+                  className="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-200"
                 >
                   Затвори
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Password Modal */}
-      {showPasswordModal && generatedPassword && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-2">✅ Шофьор добавен успешно!</h3>
-            <p className="text-gray-600 mb-4">
-              Запази тази парола — няма да се покаже отново:
-            </p>
-
-            <div className="bg-yellow-50 border border-yellow-300 rounded p-4 mb-4">
-              <div className="font-mono text-lg font-bold text-yellow-900 text-center">
-                {generatedPassword}
-              </div>
+              {onlineDrivers.length === 0 ? (
+                <div className="mt-6 rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center text-slate-500">
+                  Няма онлайн шофьори
+                </div>
+              ) : (
+                <div className="mt-6 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+                  {onlineDrivers.map((driver) => (
+                    <button
+                      key={driver.id}
+                      onClick={() => handleAssignDriver(driver.id)}
+                      className="w-full rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-4 text-left transition hover:border-sky-300 hover:bg-sky-50"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-semibold text-slate-900">{driver.full_name}</div>
+                          <div className="mt-1 text-sm text-slate-500">{driver.phone_number}</div>
+                          {driver.vehicle_type && <div className="mt-1 text-xs text-slate-400">{driver.vehicle_type}</div>}
+                        </div>
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Избери</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-
-            <p className="text-sm text-gray-600 mb-4">
-              Шофьорът може да се влогва със своя телефонния номер и тази парола.
-            </p>
-
-            <button
-              onClick={() => {
-                setShowPasswordModal(false);
-                setGeneratedPassword(null);
-              }}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium"
-            >
-              Разбрано
-            </button>
           </div>
-        </div>
-      )}
+        )}
+
+        {showAddDriverModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-2xl rounded-[2rem] border border-white/20 bg-white p-6 shadow-2xl shadow-slate-950/30 md:p-7">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-black tracking-tight text-slate-950">Добави нов шофьор</h3>
+                  <p className="mt-1 text-sm text-slate-500">Попълни данните за достъп и превозно средство</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddDriverModal(false)}
+                  className="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-200"
+                >
+                  Затвори
+                </button>
+              </div>
+
+              <form onSubmit={handleAddDriver} className="mt-6 grid gap-4 md:grid-cols-2">
+                <div className="md:col-span-1">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">Име *</label>
+                  <input
+                    type="text"
+                    value={newDriverName}
+                    onChange={(e) => setNewDriverName(e.target.value)}
+                    placeholder="Иван Петров"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">Телефон *</label>
+                  <input
+                    type="tel"
+                    value={newDriverPhone}
+                    onChange={(e) => setNewDriverPhone(e.target.value)}
+                    placeholder="089xxxxxxx"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">Тип превозно средство *</label>
+                  <select
+                    value={newDriverType}
+                    onChange={(e) => setNewDriverType(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white"
+                    required
+                  >
+                    <option value="TRUCK">Камион</option>
+                    <option value="VAN">Минибус</option>
+                    <option value="CAR">Кола</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">Товароносимост (кг)</label>
+                  <input
+                    type="number"
+                    value={newDriverCapacity}
+                    onChange={(e) => setNewDriverCapacity(e.target.value)}
+                    placeholder="5000"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                  />
+                </div>
+
+                <div className="md:col-span-2 flex gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={addingDriver}
+                    className="flex-1 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {addingDriver ? "Добавяне..." : "Добави шофьор"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddDriverModal(false)}
+                    className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    Отказ
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {showPasswordModal && generatedPassword && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-[2rem] border border-white/20 bg-white p-6 shadow-2xl shadow-slate-950/30 md:p-7">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-2xl">✅</div>
+                <div>
+                  <h3 className="text-2xl font-black tracking-tight text-slate-950">Шофьор добавен успешно</h3>
+                  <p className="mt-1 text-sm text-slate-500">Запази паролата, защото няма да се покаже отново</p>
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-[1.5rem] border border-amber-200 bg-amber-50 px-4 py-5 text-center">
+                <div className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-700">Генерирана парола</div>
+                <div className="mt-2 font-mono text-2xl font-black tracking-[0.18em] text-amber-950">{generatedPassword}</div>
+              </div>
+
+              <p className="mt-5 text-sm leading-6 text-slate-600">
+                Шофьорът може да влезе със своя телефонен номер и тази парола.
+              </p>
+
+              <button
+                onClick={() => {
+                  setShowPasswordModal(false);
+                  setGeneratedPassword(null);
+                }}
+                className="mt-6 w-full rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Разбрано
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
