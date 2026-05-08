@@ -82,20 +82,51 @@ export async function POST(req: Request) {
         const selected = candidates[0];
         console.log('SELECTED CANDIDATE', selected);
 
-        // Assign driver
-        const { data: updatedOrder, error: updateError } = await supabase
-          .from('orders')
-          .update({ driver_id: selected.driverId, status: 'assigned' })
-          .eq('id', createdOrder.id)
-          .select('*')
+        // Race condition check: verify driver is still online and has no active orders
+        const { data: driverCheck, error: driverCheckError } = await supabase
+          .from('drivers')
+          .select('status, orders!inner(id, status)')
+          .eq('id', selected.driverId)
+          .eq('status', 'online')
           .single();
 
-        console.log('ORDER UPDATE RESULT', { updatedOrder, updateError });
+        console.log('DRIVER CHECK RESULT', { driverCheck, driverCheckError });
 
-        if (updateError) {
-          console.error('ORDER UPDATE ERROR', updateError);
+        // Check if driver has active orders (assigned or on_route)
+        const activeOrders = driverCheck?.orders?.filter(
+          (o: any) => o.status === 'assigned' || o.status === 'on_route'
+        ) || [];
+
+        if (driverCheck && activeOrders.length === 0) {
+          // Driver is available, assign them and mark driver as busy
+          const { data: updatedOrder, error: updateError } = await supabase
+            .from('orders')
+            .update({ driver_id: selected.driverId, status: 'assigned' })
+            .eq('id', createdOrder.id)
+            .eq('status', 'new') // Only assign if order is still new (another safety check)
+            .select('*')
+            .single();
+
+          console.log('ORDER UPDATE RESULT', { updatedOrder, updateError });
+
+          if (updateError) {
+            console.error('ORDER UPDATE ERROR', updateError);
+          } else {
+            // Mark driver as busy to prevent double booking
+            const { error: driverUpdateError } = await supabase
+              .from('drivers')
+              .update({ status: 'busy' })
+              .eq('id', selected.driverId);
+
+            if (driverUpdateError) {
+              console.error('DRIVER STATUS UPDATE ERROR', driverUpdateError);
+            } else {
+              console.log('DRIVER MARKED AS BUSY', selected.driverId);
+            }
+            assignedDriver = selected;
+          }
         } else {
-          assignedDriver = selected;
+          console.warn('DRIVER NO LONGER AVAILABLE', { driverId: selected.driverId, activeOrders: activeOrders.length });
         }
       }
     } catch (err) {

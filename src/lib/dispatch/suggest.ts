@@ -74,10 +74,10 @@ export async function suggestDrivers(
       status,
       current_lat,
       current_lng,
-      last_location_update,
+      last_seen_at,
       service_area_id,
       profiles(full_name, phone),
-      vehicles(id, plate, type, max_load_capacity),
+      vehicles(id, plate, type, capacity),
       orders(id, status, created_at)
     `
     )
