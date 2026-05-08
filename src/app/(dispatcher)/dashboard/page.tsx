@@ -57,6 +57,7 @@ const DRIVER_STATUS_COLORS: Record<string, string> = {
 export default function DispatcherDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [driverStats, setDriverStats] = useState<Record<string, number>>({});
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingDrivers, setLoadingDrivers] = useState(true);
   const [selectedTab, setSelectedTab] = useState<"new" | "active" | "completed">("new");
@@ -94,6 +95,19 @@ export default function DispatcherDashboard() {
       if (res.ok) {
         const data = await res.json();
         setDrivers(Array.isArray(data) ? data : []);
+        
+        // Fetch stats for each driver
+        if (Array.isArray(data)) {
+          const stats: Record<string, number> = {};
+          for (const driver of data) {
+            const statsRes = await fetch(`/api/admin/drivers/${driver.id}/stats`);
+            if (statsRes.ok) {
+              const statsData = await statsRes.json();
+              stats[driver.id] = statsData.monthly_completed;
+            }
+          }
+          setDriverStats(stats);
+        }
       }
     } catch (err) {
       console.error("Failed to fetch drivers:", err);
@@ -158,6 +172,48 @@ export default function DispatcherDashboard() {
       }
     } catch (err) {
       console.error("Failed to assign driver:", err);
+    }
+  };
+
+  // Handle reset driver password
+  const handleResetPassword = async (driverId: string) => {
+    try {
+      const res = await fetch(`/api/admin/drivers/${driverId}`, {
+        method: "PATCH",
+      });
+
+      if (res.ok) {
+        const { generatedPassword: pwd } = await res.json();
+        setGeneratedPassword(pwd);
+        setShowPasswordModal(true);
+      } else {
+        alert("Възникна грешка при смяна на парола");
+      }
+    } catch (err) {
+      console.error("Failed to reset password:", err);
+      alert("Възникна грешка при смяна на парола");
+    }
+  };
+
+  // Handle delete driver
+  const handleDeleteDriver = async (driverId: string) => {
+    if (!confirm("Сигурни ли сте, че искате да изтриете този шофьор?")) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/admin/drivers/${driverId}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        await fetchDrivers();
+      } else {
+        alert("Възникна грешка при изтриване на шофьора");
+      }
+    } catch (err) {
+      console.error("Failed to delete driver:", err);
+      alert("Възникна грешка при изтриване на шофьора");
     }
   };
 
@@ -392,7 +448,7 @@ export default function DispatcherDashboard() {
                 {drivers.map((driver) => (
                   <div key={driver.id} className="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="flex-1">
                         <div className="font-semibold text-slate-900">{driver.full_name}</div>
                         <div className="mt-1 text-sm text-slate-500">📞 {driver.phone_number}</div>
                       </div>
@@ -403,9 +459,24 @@ export default function DispatcherDashboard() {
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
                       {driver.vehicle_type && <span className="rounded-full bg-slate-100 px-3 py-1">🚛 {driver.vehicle_type}</span>}
                       {driver.max_load_capacity && <span className="rounded-full bg-slate-100 px-3 py-1">⚖️ {driver.max_load_capacity} кг</span>}
+                      <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-700">📦 {driverStats[driver.id] ?? 0} тази месец</span>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => handleResetPassword(driver.id)}
+                        className="flex-1 rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-200"
+                      >
+                        🔑 Нова парола
+                      </button>
+                      <button
+                        onClick={() => handleDeleteDriver(driver.id)}
+                        className="flex-1 rounded-lg bg-red-100 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-200"
+                      >
+                        🗑️ Изтрий
+                      </button>
                     </div>
                   </div>
-                ))}
+                ))}}
               </div>
             )}
           </aside>
