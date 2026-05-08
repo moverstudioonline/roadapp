@@ -4,7 +4,7 @@ This folder contains project and engineering documentation maintained in paralle
 
 ## Core Documents
 
-- `PRD.md` - product requirements and scope
+- `PRD.md` - product requirements and scope.
 - `ARCHITECTURE.md` - technical architecture and key flows
 - `API.md` - API contracts and examples
 - `DB_SCHEMA.md` - schema, RLS model, and migration conventions
