@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useRouter } from 'next/navigation';
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   ssr: false,
@@ -30,6 +31,7 @@ type DriverInfo = {
 };
 
 export default function CustomerRequestPage() {
+  const router = useRouter();
   const [autoCoords, setAutoCoords] = useState({ lat: 0, lng: 0 }); // GPS detected
   const [manualCoords, setManualCoords] = useState({ lat: 0, lng: 0 }); // User selected
   const [phone, setPhone] = useState("");
@@ -187,7 +189,6 @@ export default function CustomerRequestPage() {
       <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh", maxWidth: 500, margin: "0 auto", padding: 16 }}>
         <div style={{ fontSize: 48 }}>✅</div>
         <h2>Шофьорът е намерен!</h2>
-        <p>Ще получите SMS/Viber с детайли за шофьора и ETA.</p>
         
         {driverInfo && (
           <div style={{ width: "100%", padding: 16, background: "#f0f9ff", borderRadius: 12, border: "1px solid #bfdbfe" }}>
@@ -224,8 +225,8 @@ export default function CustomerRequestPage() {
                 📞 Обади се на шофьора
               </a>
               {orderId && (
-                <Link 
-                  href={`/track/${orderId}`}
+                <button
+                  onClick={() => router.replace(`/track/${orderId}`)}
                   style={{ 
                     padding: "12px 16px", 
                     background: "#2563eb", 
@@ -239,7 +240,7 @@ export default function CustomerRequestPage() {
                   }}
                 >
                   🗺️ Проследи поръчката
-                </Link>
+                </button>
               )}
             </div>
           </div>

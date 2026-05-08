@@ -67,6 +67,15 @@ export default function TrackingPage() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
+  // Replace history entry so browser Back won't go to the form
+  useEffect(() => {
+    try {
+      window.history.replaceState(null, '', window.location.href);
+    } catch (e) {
+      // ignore
+    }
+  }, []);
+
   // Fetch order data
   const fetchOrder = async () => {
     if (!orderId) return;
@@ -146,6 +155,14 @@ export default function TrackingPage() {
         <p style={{ margin: "4px 0 0 0", color: "#6b7280", fontSize: 14 }}>
           Обновено: {lastUpdate.toLocaleTimeString("bg-BG")}
         </p>
+        <div style={{ marginTop: 8 }}>
+          <button
+            onClick={() => window.location.replace('/request')}
+            style={{ padding: '8px 12px', background: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
+          >
+            Нова заявка
+          </button>
+        </div>
       </div>
 
       {/* Status Bar */}
