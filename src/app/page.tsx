@@ -74,8 +74,6 @@ export default function HomePage() {
                 src="/images/appb_1_11zon.jpg"
                 alt="Road assistance"
                 className="w-full h-auto rounded-xl shadow-2xl object-cover"
-                onError={(e) => { (e.target as HTMLImageElement).src = '/images/appb_1_11zon.jpg'; }}
-                loading="lazy"
               />
             </div>
           </div>
