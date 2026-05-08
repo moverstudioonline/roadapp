@@ -189,66 +189,30 @@ export default function CustomerRequestPage() {
       <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh", maxWidth: 500, margin: "0 auto", padding: 16 }}>
         <div style={{ fontSize: 48 }}>✅</div>
         <h2>Шофьорът е намерен!</h2>
-        
-        {driverInfo && (
-          <div style={{ width: "100%", padding: 16, background: "#f0f9ff", borderRadius: 12, border: "1px solid #bfdbfe" }}>
-            <h3 style={{ marginTop: 0, marginBottom: 8, fontSize: 16, fontWeight: 600 }}>Информация за шофьора:</h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div>
-                <strong>Име:</strong> {driverInfo.full_name}
-              </div>
-              <div>
-                <strong>Телефон:</strong> {driverInfo.phone_number}
-              </div>
-              {driverInfo.vehicle_type && (
-                <div>
-                  <strong>Тип превозно средство:</strong> {driverInfo.vehicle_type}
-                </div>
-              )}
-            </div>
-            
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-              <a 
-                href={`tel:+359${driverInfo.phone_number.replace(/^0/, '')}`}
-                style={{ 
-                  padding: "12px 16px", 
-                  background: "#10b981", 
-                  color: "white", 
-                  border: "none", 
-                  borderRadius: 8, 
-                  cursor: "pointer",
-                  textAlign: "center",
-                  textDecoration: "none",
-                  fontWeight: 500
-                }}
-              >
-                📞 Обади се на шофьора
-              </a>
-              {orderId && (
-                <button
-                  onClick={() => router.replace(`/track/${orderId}`)}
-                  style={{ 
-                    padding: "12px 16px", 
-                    background: "#2563eb", 
-                    color: "white", 
-                    border: "none", 
-                    borderRadius: 8, 
-                    cursor: "pointer",
-                    textAlign: "center",
-                    textDecoration: "none",
-                    fontWeight: 500
-                  }}
-                >
-                  🗺️ Проследи поръчката
-                </button>
-              )}
-            </div>
+
+        {orderId && (
+          <div style={{ padding: 12, background: "#dcfce7", borderRadius: 8, color: "#166534", width: "100%", textAlign: "center" }}>
+            Заявка #{orderId}
           </div>
         )}
-        
+
         {orderId && (
-          <div style={{ padding: 12, background: "#dcfce7", borderRadius: 8, color: "#166534" }}>
-            Заявка #{orderId} - приета
+          <div style={{ width: "100%", display: "flex", justifyContent: "center", marginTop: 12 }}>
+            <button
+              onClick={() => window.location.replace('/track/' + orderId)}
+              style={{ 
+                padding: "12px 20px", 
+                background: "#2563eb", 
+                color: "white", 
+                border: "none", 
+                borderRadius: 8, 
+                cursor: "pointer",
+                textAlign: "center",
+                fontWeight: 600
+              }}
+            >
+              🗺️ Проследи поръчката
+            </button>
           </div>
         )}
       </main>

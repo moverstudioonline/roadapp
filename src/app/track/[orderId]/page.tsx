@@ -155,14 +155,7 @@ export default function TrackingPage() {
         <p style={{ margin: "4px 0 0 0", color: "#6b7280", fontSize: 14 }}>
           Обновено: {lastUpdate.toLocaleTimeString("bg-BG")}
         </p>
-        <div style={{ marginTop: 8 }}>
-          <button
-            onClick={() => window.location.replace('/request')}
-            style={{ padding: '8px 12px', background: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
-          >
-            Нова заявка
-          </button>
-        </div>
+        
       </div>
 
       {/* Status Bar */}
@@ -230,20 +223,32 @@ export default function TrackingPage() {
       {order.driver && (
         <div style={{ padding: 16, background: "white", marginBottom: 16, marginLeft: 16, marginRight: 16, borderRadius: 8, border: "1px solid #e5e7eb" }}>
           <h2 style={{ margin: "0 0 12px 0", fontSize: 16, fontWeight: 600 }}>Информация за шофьора</h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
+            <a
+              href={`tel:${order.driver.phone_number}`}
+              style={{
+                padding: "14px 20px",
+                background: "#10b981",
+                color: "white",
+                border: "none",
+                borderRadius: 12,
+                cursor: "pointer",
+                textDecoration: "none",
+                fontWeight: 700,
+                fontSize: 16
+              }}
+            >
+              📞 Обади се на шофьора
+            </a>
+
+            <div style={{ width: "100%", display: "flex", justifyContent: "space-between", marginTop: 8 }}>
               <span style={{ color: "#6b7280" }}>Име:</span>
               <span style={{ fontWeight: 600 }}>{order.driver.full_name}</span>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#6b7280" }}>Телефон:</span>
-              <a href={`tel:${order.driver.phone_number}`} style={{ fontWeight: 600, color: "#2563eb", textDecoration: "none" }}>
-                {order.driver.phone_number}
-              </a>
-            </div>
+
             {order.driver.vehicle_type && (
-              <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <span style={{ color: "#6b7280" }}>Превозно средство:</span>
+              <div style={{ width: "100%", display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#6b7280" }}>Тип камион:</span>
                 <span style={{ fontWeight: 600 }}>{order.driver.vehicle_type}</span>
               </div>
             )}
