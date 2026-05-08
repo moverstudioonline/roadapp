@@ -41,23 +41,6 @@ function haversineDistance(
   return R * c;
 }
 
-function calculateScore(
-  distanceKm: number | null,
-  activeOrders: number,
-  lastAssignmentMinutes: number | null
-): number {
-  if (distanceKm == null) return -Infinity;
-
-  // Lower is better for all factors
-  const distanceScore = Math.max(0, 50 - distanceKm * 10); // 50 pts at 0km, 0 at 5km
-  const loadPenalty = activeOrders * 15; // -15 pts per active order
-  const recencyBonus = lastAssignmentMinutes != null
-    ? Math.min(20, lastAssignmentMinutes / 30) // up to +20 pts for idle time
-    : 10; // bonus for never assigned
-
-  return distanceScore - loadPenalty + recencyBonus;
-}
-
 export async function suggestDrivers(
   input: SuggestDriversInput
 ): Promise<DriverCandidate[]> {
