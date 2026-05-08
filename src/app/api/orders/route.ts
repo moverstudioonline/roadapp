@@ -22,6 +22,10 @@ export async function POST(req: Request) {
       description,
       photo_url,
       phone,
+      auto_detected_lat,
+      auto_detected_lng,
+      location_manually_adjusted,
+      vehicle_weight_tons,
     } = body as any;
 
     const pickupLatNum = lat != null ? Number(lat) : null;
@@ -46,6 +50,10 @@ export async function POST(req: Request) {
       notes: description ?? "",
       photo_url: photo_url ?? null,
       phone: phone ?? null,
+      auto_detected_lat: auto_detected_lat != null ? Number(auto_detected_lat) : null,
+      auto_detected_lng: auto_detected_lng != null ? Number(auto_detected_lng) : null,
+      location_manually_adjusted: location_manually_adjusted === true,
+      vehicle_weight_tons: vehicle_weight_tons != null ? Number(vehicle_weight_tons) : null,
       status: 'new',
     };
 

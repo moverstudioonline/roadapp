@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
 export type DriverCandidate = {
   driverId: string;
@@ -61,7 +61,8 @@ function calculateScore(
 export async function suggestDrivers(
   input: SuggestDriversInput
 ): Promise<DriverCandidate[]> {
-  const supabase = await createServerSupabaseClient();
+  console.log('SUGGEST DRIVERS START', input);
+  const supabase = await createServerSupabaseAdminClient();
   const limit = input.limit ?? 3;
 
   // Build query for online drivers with profiles and vehicle info
@@ -88,11 +89,15 @@ export async function suggestDrivers(
 
   const { data: drivers, error } = await query;
 
+  console.log('DRIVERS QUERY RESULT', { count: drivers?.length, error: error?.message });
+
   if (error) {
+    console.error('DRIVERS QUERY ERROR', error);
     throw new Error(`Failed to fetch drivers: ${error.message}`);
   }
 
   if (!drivers || drivers.length === 0) {
+    console.warn('NO DRIVERS FOUND');
     return [];
   }
 
@@ -158,15 +163,16 @@ export async function suggestDrivers(
 
     console.log('CONVERT:', { lat1, lng1, lat2, lng2 });
 
-    const distanceKm =
-      lat1 != null && lng1 != null && lat2 != null && lng2 != null && !isNaN(lat1) && !isNaN(lng1) && !isNaN(lat2) && !isNaN(lng2)
-        ? haversineDistance(lat1, lng1, lat2, lng2)
-        : null;
+    let distanceKm: number | null = null;
+    if (lat1 != null && lng1 != null && lat2 != null && lng2 != null && !isNaN(lat1) && !isNaN(lng1) && !isNaN(lat2) && !isNaN(lng2)) {
+      distanceKm = haversineDistance(lat1, lng1, lat2, lng2);
+    }
 
-    if (isNaN(distanceKm)) {
+    if (distanceKm !== null && isNaN(distanceKm)) {
       console.error(`Distance calculation resulted in NaN for driver ${d.id}`, {
         lat1, lng1, lat2, lng2, distanceKm
       });
+      distanceKm = null;
     }
 
     const score = calculateScore(distanceKm, activeOrders.length, lastAssignmentMinutes);

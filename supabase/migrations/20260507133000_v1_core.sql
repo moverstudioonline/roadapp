@@ -47,6 +47,12 @@ create table if not exists public.orders (
   pickup_lng numeric not null,
   dropoff_address text,
   notes text,
+  photo_url text,
+  phone text,
+  auto_detected_lat numeric,
+  auto_detected_lng numeric,
+  location_manually_adjusted boolean default false,
+  vehicle_weight_tons numeric,
   eta_minutes integer,
   price_estimate numeric,
   created_at timestamptz not null default now()
