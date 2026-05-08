@@ -27,6 +27,8 @@ export async function POST(request: Request) {
       );
     }
 
+    console.log("ORDER BODY", body);
+
     // Extract and normalize body fields
     const {
       lat,
