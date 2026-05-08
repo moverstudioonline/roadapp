@@ -9,8 +9,9 @@ type CreateOrderInput = {
 };
 
 export async function POST(request: Request) {
+  console.log("STEP 1 start");
+
   try {
-    console.log('STEP 1 start');
 
     const raw = await request.text();
     console.log('STEP 2 raw text length', raw.length);
@@ -113,15 +114,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, order: orderData }, { status: 201 });
   } catch (err) {
-    console.error('FATAL POST ERROR', err);
-    console.error('ERROR DETAILS', {
-      message: err instanceof Error ? err.message : String(err),
-      stack: err instanceof Error ? err.stack : null,
-    });
+    console.error("ORDERS API ERROR:", err);
 
-    return NextResponse.json(
+    return Response.json(
       {
-        error: err instanceof Error ? err.message : 'unknown',
+        error: String(err),
       },
       { status: 500 }
     );
