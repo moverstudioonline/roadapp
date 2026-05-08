@@ -8,15 +8,7 @@ import { useRouter } from 'next/navigation';
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   ssr: false,
   loading: () => (
-    <div
-      style={{
-        display: "grid",
-        placeItems: "center",
-        height: "100%",
-        width: "100%",
-        background: "#f3f4f6"
-      }}
-    >
+    <div className="grid h-full w-full place-items-center bg-gray-100">
       Зареждане на картата...
     </div>
   )
@@ -158,25 +150,12 @@ export default function CustomerRequestPage() {
 
   if (status === "searching") {
     return (
-      <main style={{ display: "flex", flexDirection: "column", gap: 24, alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
-        <div style={{ 
-          width: 60, 
-          height: 60, 
-          border: "4px solid #e5e7eb", 
-          borderTop: "4px solid #2563eb", 
-          borderRadius: "50%", 
-          animation: "spin 1s linear infinite" 
-        }} />
-        <style>{`
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        `}</style>
-        <h2>Търсим най-близкия свободен шофьор...</h2>
-        <p style={{ color: "#6b7280" }}>Това може да отнеме до 60 секунди</p>
+      <main className="flex min-h-[60vh] flex-col items-center justify-center gap-6">
+        <div className="h-16 w-16 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
+        <h2 className="text-2xl font-bold">Търсим най-близкия свободен шофьор...</h2>
+        <p className="text-gray-600">Това може да отнеме до 60 секунди</p>
         {orderId && (
-          <div style={{ padding: 12, background: "#f3f4f6", borderRadius: 8 }}>
+          <div className="rounded-lg bg-gray-100 px-4 py-2">
             Номер на заявка: <strong>{orderId}</strong>
           </div>
         )}
@@ -186,48 +165,48 @@ export default function CustomerRequestPage() {
 
   if (status === "assigned") {
     return (
-      <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh", maxWidth: 500, margin: "0 auto", padding: 16 }}>
-        <div style={{ fontSize: 48 }}>✅</div>
-        <h2>Шофьорът е намерен!</h2>
+      <main className="mx-auto max-w-md space-y-6 px-4 py-6">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="text-5xl">✅</div>
+          <h2 className="text-2xl font-bold">Шофьорът е намерен!</h2>
 
-        {orderId && (
-          <div style={{ padding: 12, background: "#dcfce7", borderRadius: 8, color: "#166534", width: "100%", textAlign: "center" }}>
-            Заявка #{orderId}
-          </div>
-        )}
+          {orderId && (
+            <div className="w-full rounded-lg bg-emerald-100 px-4 py-3 text-center text-emerald-700">
+              Заявка #{orderId}
+            </div>
+          )}
 
-        {orderId && (
-          <div style={{ width: "100%", display: "flex", justifyContent: "center", marginTop: 12 }}>
-            <button
-              onClick={() => window.location.replace('/track/' + orderId)}
-              style={{ 
-                padding: "12px 20px", 
-                background: "#2563eb", 
-                color: "white", 
-                border: "none", 
-                borderRadius: 8, 
-                cursor: "pointer",
-                textAlign: "center",
-                fontWeight: 600
-              }}
-            >
-              🗺️ Проследи поръчката
-            </button>
-          </div>
-        )}
+          {driverInfo && (
+            <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+              <h3 className="font-semibold">🚗 Ваш шофьор</h3>
+              <div className="mt-2 space-y-1 text-sm text-emerald-700">
+                <div><strong>{driverInfo.full_name}</strong></div>
+                <div>{driverInfo.phone_number}</div>
+                {driverInfo.vehicle_type && <div>{driverInfo.vehicle_type}</div>}
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={() => window.location.replace('/track/' + orderId)}
+            className="w-full rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
+          >
+            🗺️ Проследи поръчката
+          </button>
+        </div>
       </main>
     );
   }
 
   if (status === "failed") {
     return (
-      <main style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
-        <div style={{ fontSize: 48 }}>❌</div>
-        <h2>Не намерихме свободен шофьор</h2>
-        <p>Моля, опитайте отново след няколко минути или се обадете на диспечер.</p>
+      <main className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+        <div className="text-5xl">❌</div>
+        <h2 className="text-2xl font-bold">Не намерихме свободен шофьор</h2>
+        <p className="text-gray-600">Моля, опитайте отново след няколко минути или се обадете на диспечер.</p>
         <button 
           onClick={() => setStatus("form")}
-          style={{ padding: "12px 24px", background: "#2563eb", color: "white", border: "none", borderRadius: 8, cursor: "pointer" }}
+          className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
         >
           Нова заявка
         </button>
@@ -236,89 +215,91 @@ export default function CustomerRequestPage() {
   }
 
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 600, margin: "0 auto", padding: 16 }}>
-      <h1>Нова заявка за пътна помощ</h1>
-      <p>Попълнете данните и маркирайте местоположението на картата.</p>
+    <main className="mx-auto max-w-2xl space-y-6 px-4 py-6">
+      <div>
+        <h1 className="text-3xl font-bold">Нова заявка за пътна помощ</h1>
+        <p className="mt-2 text-gray-600">Попълнете данните и маркирайте местоположението на картата.</p>
+      </div>
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Телефон *</label>
+          <label className="mb-2 block font-semibold text-gray-700">Телефон *</label>
           <input
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="089xxxxxxx"
             required
-            style={{ width: "100%", padding: 12, borderRadius: 8, border: "1px solid #d1d5db" }}
+            className="w-full rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Тегло на превозното средство (кг)</label>
+          <label className="mb-2 block font-semibold text-gray-700">Тегло на превозното средство (кг)</label>
           <input
             type="number"
             step="100"
             value={weightKg}
             onChange={(e) => setWeightKg(e.target.value)}
             placeholder="Напр. 2500"
-            style={{ width: "100%", padding: 12, borderRadius: 8, border: "1px solid #d1d5db" }}
+            className="w-full rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
-          <small style={{ color: "#6b7280" }}>
+          <small className="mt-1 block text-gray-500">
             Ако е над 3.5т, ще изпратим тежкотоварен камион
           </small>
         </div>
 
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Описание на проблема</label>
+          <label className="mb-2 block font-semibold text-gray-700">Описание на проблема</label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Напр. Спукана гума, източена батерия..."
             rows={3}
-            style={{ width: "100%", padding: 12, borderRadius: 8, border: "1px solid #d1d5db", resize: "vertical" }}
+            className="w-full rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Снимка (по избор)</label>
+          <label className="mb-2 block font-semibold text-gray-700">Снимка (по избор)</label>
           <input
             type="file"
             accept="image/*"
             onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-            style={{ width: "100%", padding: 8 }}
+            className="w-full"
           />
-          <small style={{ color: "#6b7280" }}>
+          <small className="mt-1 block text-gray-500">
             Шофьорът ще види снимката преди да приеме заявката
           </small>
         </div>
 
         <div>
-          <label style={{ display: "block", marginBottom: 4, fontWeight: 500 }}>Местоположение *</label>
+          <label className="mb-2 block font-semibold text-gray-700">Местоположение *</label>
           
           {/* GPS Status */}
           {gpsStatus === "loading" && (
-            <div style={{ padding: 8, background: "#dbeafe", borderRadius: 8, marginBottom: 8, fontSize: 14 }}>
+            <div className="mb-2 rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-700">
               🔍 Определяме вашата локация...
             </div>
           )}
           {gpsStatus === "denied" && (
-            <div style={{ padding: 8, background: "#fef3c7", borderRadius: 8, marginBottom: 8, fontSize: 14 }}>
+            <div className="mb-2 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">
               ⚠️ Нямате разрешено GPS. Моля, маркирайте ръчно на картата.
             </div>
           )}
           
           {/* Coordinates Display */}
-          <div style={{ padding: 12, borderRadius: 8, background: manualCoords.lat ? "#dcfce7" : "#fff8db", marginBottom: 8 }}>
+          <div className={`mb-2 rounded-lg px-4 py-2 ${manualCoords.lat ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
             {manualCoords.lat ? (
               <>
                 <div>📍 Избрани координати: {manualCoords.lat.toFixed(5)}, {manualCoords.lng.toFixed(5)}</div>
                 {autoCoords.lat && (autoCoords.lat !== manualCoords.lat || autoCoords.lng !== manualCoords.lng) && (
-                  <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>
+                  <div className="mt-1 text-xs text-gray-600">
                     (GPS откри: {autoCoords.lat.toFixed(5)}, {autoCoords.lng.toFixed(5)} — коригирано ръчно)
                   </div>
                 )}
                 {autoCoords.lat && autoCoords.lat === manualCoords.lat && autoCoords.lng === manualCoords.lng && (
-                  <div style={{ fontSize: 12, color: "#166534", marginTop: 4 }}>
+                  <div className="mt-1 text-xs font-semibold text-emerald-700">
                     ✓ GPS локация (не е коригирана)
                   </div>
                 )}
@@ -328,13 +309,13 @@ export default function CustomerRequestPage() {
             )}
           </div>
           
-          <div style={{ height: 320, width: "100%", borderRadius: 8, overflow: "hidden", border: "2px solid #e5e7eb" }}>
+          <div className="h-80 w-full overflow-hidden rounded-lg border-2 border-gray-200">
             <Map 
               initialPosition={autoCoords.lat ? autoCoords : undefined}
               onLocationSelect={(lat, lng) => setManualCoords({ lat, lng })} 
             />
           </div>
-          <small style={{ color: "#6b7280", display: "block", marginTop: 4 }}>
+          <small className="mt-2 block text-gray-500">
             Можете да преместите маркера, ако GPS локацията не е точна
           </small>
         </div>
@@ -342,16 +323,11 @@ export default function CustomerRequestPage() {
         <button
           type="submit"
           disabled={status === "submitting"}
-          style={{
-            padding: 16,
-            background: status === "submitting" ? "#9ca3af" : "#2563eb",
-            color: "white",
-            border: "none",
-            borderRadius: 8,
-            cursor: status === "submitting" ? "not-allowed" : "pointer",
-            fontSize: 16,
-            fontWeight: 600,
-          }}
+          className={`w-full rounded-lg px-6 py-3 font-semibold text-white transition ${
+            status === "submitting"
+              ? "cursor-not-allowed bg-gray-400"
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
         >
           {status === "submitting" ? "Изпращане..." : "Изпрати заявка"}
         </button>
