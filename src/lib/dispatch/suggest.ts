@@ -64,27 +64,18 @@ export async function suggestDrivers(
   const supabase = await createServerSupabaseAdminClient();
   const limit = input.limit ?? 3;
 
-  // Build query for online drivers with profiles and vehicle info
+  // Build query for online drivers (only drivers table columns)
   let query = supabase
     .from("drivers")
-    .select(
-      `
+    .select(`
       id,
       status,
       current_lat,
       current_lng,
-      last_seen_at,
-      service_area_id,
-      profiles(full_name, phone),
-      vehicles(id, plate, type, capacity),
-      orders(id, status, created_at)
-    `
-    )
+      full_name,
+      client_phone
+    `)
     .eq("status", "online");
-
-  if (input.serviceAreaId) {
-    query = query.eq("service_area_id", input.serviceAreaId);
-  }
 
   const { data: drivers, error } = await query;
 
@@ -104,29 +95,6 @@ export async function suggestDrivers(
       return d.current_lat != null && d.current_lng != null;
     })
     .map((d: any) => {
-    const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
-    const vehicles = Array.isArray(d.vehicles) ? d.vehicles : [];
-    const vehicle = vehicles[0] || null;
-    const orders = Array.isArray(d.orders) ? d.orders : [];
-
-    // Count active orders (assigned or on_route)
-    const activeOrders = orders.filter(
-      (o: any) => o.status === "assigned" || o.status === "on_route"
-    );
-
-    // Find last assignment time
-    const assignedOrders = orders
-      .filter((o: any) => o.status !== "cancelled")
-      .sort(
-        (a: any, b: any) =>
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      );
-    const lastAssignmentAt =
-      assignedOrders.length > 0 ? assignedOrders[0].created_at : null;
-    const lastAssignmentMinutes = lastAssignmentAt
-      ? (Date.now() - new Date(lastAssignmentAt).getTime()) / 60000
-      : null;
-
     // Calculate distance
     const lat1 = Number(input.pickupLat);
     const lng1 = Number(input.pickupLng);
@@ -138,20 +106,21 @@ export async function suggestDrivers(
       distanceKm = haversineDistance(lat1, lng1, lat2, lng2);
     }
 
-    const score = calculateScore(distanceKm, activeOrders.length, lastAssignmentMinutes);
+    // Simple score based only on distance (no orders/vehicles data)
+    const score = distanceKm != null ? Math.max(0, 50 - distanceKm * 10) : -Infinity;
 
     return {
       driverId: d.id,
-      fullName: profile?.full_name || "",
-      phone: profile?.phone || "",
+      fullName: d.full_name || "",
+      phone: d.client_phone || "",
       currentLat: d.current_lat,
       currentLng: d.current_lng,
       status: d.status,
-      activeOrdersCount: activeOrders.length,
-      lastAssignmentAt,
+      activeOrdersCount: 0,
+      lastAssignmentAt: null,
       distanceKm,
-      vehiclePlate: vehicle?.plate || null,
-      vehicleType: vehicle?.type || null,
+      vehiclePlate: null,
+      vehicleType: null,
       score,
     };
   });
