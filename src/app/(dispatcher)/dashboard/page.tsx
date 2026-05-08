@@ -12,6 +12,7 @@ type Order = {
   notes: string | null;
   photo_url: string | null;
   driver_id: string | null;
+  vehicle_weight_tons: number | null;
   driver?: {
     full_name: string;
     phone_number: string;
@@ -140,6 +141,14 @@ export default function DispatcherDashboard() {
 
   // Get online drivers
   const onlineDrivers = drivers.filter((d) => d.status === "online");
+
+  // Filter drivers by load capacity
+  const eligibleDrivers = onlineDrivers.filter((driver) => {
+    if (!selectedOrder?.vehicle_weight_tons) return true; // no weight = all drivers ok
+    if (!driver.max_load_capacity) return true; // no limit set = allow
+    // Convert tons to kg (1 ton = 1000 kg)
+    return driver.max_load_capacity >= selectedOrder.vehicle_weight_tons * 1000;
+  });
 
   const newCount = orders.filter((o) => o.status === "new").length;
   const activeCount = orders.filter((o) => ["assigned", "on_route", "arrived"].includes(o.status)).length;
@@ -498,13 +507,13 @@ export default function DispatcherDashboard() {
                 </button>
               </div>
 
-              {onlineDrivers.length === 0 ? (
+              {eligibleDrivers.length === 0 ? (
                 <div className="mt-6 rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center text-slate-500">
-                  Няма онлайн шофьори
+                  {onlineDrivers.length === 0 ? "Няма онлайн шофьори" : `Няма шофьори с достатъчен капацитет за този товар (${selectedOrder.vehicle_weight_tons} т)`}
                 </div>
               ) : (
                 <div className="mt-6 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
-                  {onlineDrivers.map((driver) => (
+                  {eligibleDrivers.map((driver) => (
                     <button
                       key={driver.id}
                       onClick={() => handleAssignDriver(driver.id)}
