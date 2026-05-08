@@ -52,7 +52,10 @@ export async function POST(request: Request) {
     console.log("UPLOAD STEP 5 supabase client created");
 
     // Upload to Supabase Storage in 'order-photos' bucket
-    const fileName = `${Date.now()}-${file.name}`;
+    const cleanFileName = file.name
+      .replace(/[^a-zA-Z0-9.\-_]/g, "_");
+
+    const fileName = `${Date.now()}-${cleanFileName}`;
     console.log("UPLOAD STEP 5.5 about to upload to bucket", { fileName, bufferSize: buffer.byteLength, fileType: file.type });
 
     const { data, error } = await supabase.storage
