@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { suggestDrivers } from "@/lib/dispatch/suggest";
 
 type CreateOrderInput = {
   pickupAddress?: string;
@@ -13,9 +14,102 @@ export async function POST(req: Request) {
 
     console.log("BODY:", body)
 
-    return Response.json({
-      success: true
-    })
+    // Extract fields
+    const {
+      lat,
+      lng,
+      address,
+      description,
+      photo_url,
+      phone,
+    } = body as any;
+
+    const pickupLatNum = lat != null ? Number(lat) : null;
+    const pickupLngNum = lng != null ? Number(lng) : null;
+
+    if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
+      console.error('VALIDATION ERROR: invalid coords', { lat, lng });
+      return Response.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
+    }
+
+    const supabase = await createServerSupabaseClient();
+
+    // Get auth user if present
+    const auth = await supabase.auth.getUser();
+
+    // Create order
+    const insertPayload = {
+      customer_id: auth.data.user?.id ?? null,
+      pickup_address: address ?? null,
+      pickup_lat: pickupLatNum,
+      pickup_lng: pickupLngNum,
+      notes: description ?? "",
+      photo_url: photo_url ?? null,
+      phone: phone ?? null,
+      status: 'new',
+    };
+
+    console.log('INSERT PAYLOAD', insertPayload);
+
+    const { data: createdOrder, error: insertError } = await supabase
+      .from('orders')
+      .insert(insertPayload)
+      .select('*')
+      .single();
+
+    console.log('ORDER INSERT RESULT', { createdOrder, insertError });
+
+    if (insertError) {
+      console.error('SUPABASE INSERT ERROR', insertError);
+      return Response.json({ error: insertError.message, details: insertError }, { status: 500 });
+    }
+
+    // Call matching engine directly (do not call the protected route)
+    let assignedDriver: any = null;
+    try {
+      const candidates = await suggestDrivers({ pickupLat: pickupLatNum, pickupLng: pickupLngNum, limit: 5 });
+      console.log('SUGGEST CANDIDATES', candidates?.length);
+
+      if (candidates && candidates.length > 0) {
+        const selected = candidates[0];
+        console.log('SELECTED CANDIDATE', selected);
+
+        // Assign driver
+        const { data: updatedOrder, error: updateError } = await supabase
+          .from('orders')
+          .update({ driver_id: selected.driverId, status: 'assigned' })
+          .eq('id', createdOrder.id)
+          .select('*')
+          .single();
+
+        console.log('ORDER UPDATE RESULT', { updatedOrder, updateError });
+
+        if (updateError) {
+          console.error('ORDER UPDATE ERROR', updateError);
+        } else {
+          assignedDriver = selected;
+        }
+      }
+    } catch (err) {
+      console.error('SUGGEST DRIVERS ERROR', err);
+    }
+
+    // Optionally insert an order event for created/assigned
+    try {
+      await supabase.from('order_events').insert({
+        order_id: createdOrder.id,
+        event_type: assignedDriver ? 'order_assigned' : 'order_created',
+        payload: assignedDriver ? { driver: assignedDriver } : {},
+        created_by: auth.data.user?.id ?? null,
+      });
+    } catch (e) {
+      console.warn('Failed to insert order_event', e);
+    }
+
+    // Return the created order (or updated order if assigned)
+    const { data: finalOrder } = await supabase.from('orders').select('*').eq('id', createdOrder.id).single();
+
+    return Response.json({ ok: true, order: finalOrder, assignedDriver });
 
   } catch (err) {
     console.error("ORDERS API ERROR:", err)
