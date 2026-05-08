@@ -270,8 +270,8 @@ export default function DispatcherDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Orders (2/3) */}
-          <div className="lg:col-span-2">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Поръчки</h2>
+          <div className="lg:col-span-2 pb-8 lg:pb-0">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">📦 Поръчки</h2>
 
             {loadingOrders ? (
               <div className="text-center py-8 text-gray-500">Зареждане...</div>
@@ -319,7 +319,8 @@ export default function DispatcherDashboard() {
           </div>
 
           {/* Drivers (1/3) */}
-          <aside className="lg:col-span-1 lg:border-l lg:border-gray-200 lg:pl-6">
+          <aside className="lg:col-span-1 lg:border-l lg:border-gray-200 lg:pl-6 border-t lg:border-t-0 pt-8 lg:pt-0 mt-6 lg:mt-0">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">🚗 Шофьори</h2>
             <button
               onClick={() => setShowAddDriverModal(true)}
               className="w-full bg-gray-900 text-white py-3 rounded-xl font-medium hover:bg-gray-700 mb-4"
