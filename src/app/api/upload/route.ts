@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const buffer = await file.arrayBuffer();
     console.log("UPLOAD STEP 4 buffer ready", buffer.byteLength);
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createServerSupabaseAdminClient();
     console.log("UPLOAD STEP 5 supabase client created");
 
     // Upload to Supabase Storage in 'order-photos' bucket
