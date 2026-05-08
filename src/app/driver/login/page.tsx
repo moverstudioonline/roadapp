@@ -29,8 +29,7 @@ export default function DriverLoginPage() {
         return;
       }
 
-      // Success - redirect to driver dashboard
-      router.push("/driver/driver");
+      router.push("/driver");
     } catch (err) {
       setError("Възникна грешка при вход");
       setLoading(false);
@@ -43,19 +42,13 @@ export default function DriverLoginPage() {
         <div className="rounded-2xl border border-white/10 bg-white/5 p-8 shadow-2xl backdrop-blur">
           <div className="mb-8 text-center">
             <div className="mb-4 text-5xl">🚗</div>
-            <h1 className="text-3xl font-black tracking-tight text-white">
-              Вход за шофьори
-            </h1>
-            <p className="mt-2 text-sm text-slate-300">
-              Влезте с вашия имейл и парола
-            </p>
+            <h1 className="text-3xl font-black tracking-tight text-white">Вход за шофьори</h1>
+            <p className="mt-2 text-sm text-slate-300">Влезте с вашия имейл и парола</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-200">
-                Имейл
-              </label>
+              <label className="mb-2 block text-sm font-semibold text-slate-200">Имейл</label>
               <input
                 type="email"
                 value={email}
@@ -67,9 +60,7 @@ export default function DriverLoginPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-200">
-                Парола
-              </label>
+              <label className="mb-2 block text-sm font-semibold text-slate-200">Парола</label>
               <input
                 type="password"
                 value={password}
@@ -95,9 +86,7 @@ export default function DriverLoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 text-center text-xs text-slate-400">
-            Забравили сте паролата? Свържете се с диспечера.
-          </div>
+          <div className="mt-6 text-center text-xs text-slate-400">Забравили сте паролата? Свържете се с диспечера.</div>
         </div>
       </div>
     </main>
