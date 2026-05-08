@@ -108,8 +108,8 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // При анулиране — освободи шофьора
-    if (status === "cancelled" && existingOrder.driver_id) {
+    // При анулиране/завършване — освободи шофьора
+    if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
       await supabase
         .from("drivers")
         .update({ status: "online" })

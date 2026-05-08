@@ -247,6 +247,54 @@ export default function DispatcherDashboard() {
     }
   };
 
+  // Handle mark order as in progress
+  const handleStartOrder = async (order: Order) => {
+    if (!order.driver_id) {
+      alert("Поръчката трябва да е зачислена към шофьор");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          status: "on_route",
+        }),
+      });
+
+      if (res.ok) {
+        await fetchOrders();
+      }
+    } catch (err) {
+      console.error("Failed to start order:", err);
+    }
+  };
+
+  // Handle complete order
+  const handleCompleteOrder = async (orderId: string) => {
+    if (!confirm("Сигурни ли сте, че искате да завършите поръчката?")) return;
+
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          status: "completed",
+        }),
+      });
+
+      if (res.ok) {
+        await fetchOrders();
+        await fetchDrivers();
+      }
+    } catch (err) {
+      console.error("Failed to complete order:", err);
+    }
+  };
+
   // Handle add driver
   const handleAddDriver = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,25 +443,45 @@ export default function DispatcherDashboard() {
                       {order.notes && <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">{order.notes}</div>}
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm">
-                      {order.driver ? (
-                        <span className="font-semibold text-emerald-700">✓ {order.driver.full_name}</span>
-                      ) : (
-                        <div className="flex items-center gap-2">
+                    <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        {order.driver ? (
+                          <span className="font-semibold text-emerald-700">✓ {order.driver.full_name}</span>
+                        ) : (
+                          <span className="text-slate-500">Няма назначен шофьор</span>
+                        )}
+
+                        {!order.driver && (
                           <button
                             onClick={() => { setSelectedOrder(order); setShowAssignModal(true); }}
                             className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                           >
                             Назначи
                           </button>
-                          <button
-                            onClick={() => handleCancelOrder(order.id)}
-                            className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                          >
-                            Отмени
-                          </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          onClick={() => handleStartOrder(order)}
+                          disabled={!order.driver_id || order.status === "on_route" || order.status === "arrived"}
+                          className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300"
+                        >
+                          Изпълнява се
+                        </button>
+                        <button
+                          onClick={() => handleCancelOrder(order.id)}
+                          className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                        >
+                          Анулиране
+                        </button>
+                        <button
+                          onClick={() => handleCompleteOrder(order.id)}
+                          className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Завършена
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
