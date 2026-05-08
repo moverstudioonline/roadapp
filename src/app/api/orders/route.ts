@@ -3,29 +3,29 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type CreateOrderInput = {
   pickupAddress?: string;
-  export async function POST(req: Request) {
-    console.log("STEP 1 start")
+};
 
-    try {
-      const body = await req.json()
+export async function POST(req: Request) {
+  console.log("STEP 1 start")
 
-      console.log("BODY:", body)
+  try {
+    const body = await req.json()
 
-      return Response.json({
-        success: true
-      })
+    console.log("BODY:", body)
 
-    } catch (err) {
-      console.error("ORDERS API ERROR:", err)
+    return Response.json({
+      success: true
+    })
 
-      return Response.json(
-        {
-          error: String(err),
-        },
-        { status: 500 }
-      )
-    }
-  }
+  } catch (err) {
+    console.error("ORDERS API ERROR:", err)
+
+    return Response.json(
+      {
+        error: String(err),
+      },
+      { status: 500 }
+    )
   }
 }
 
