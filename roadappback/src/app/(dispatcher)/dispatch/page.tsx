@@ -2,7 +2,16 @@
 
 import { useState, useEffect, useCallback } from "react";
 
-type OrderStatus = "new" | "assigned" | "on_route" | "arrived" | "completed" | "cancelled";
+type OrderStatus =
+  | "new"
+  | "assigned"
+  | "accepted"
+  | "in_progress"
+  | "active"
+  | "on_route"
+  | "arrived"
+  | "completed"
+  | "cancelled";
 
 type Order = {
   id: string;
@@ -34,6 +43,9 @@ type Driver = {
 const STATUS_LABELS: Record<OrderStatus, string> = {
   new: "Нова",
   assigned: "Назначена",
+  accepted: "Приета",
+  in_progress: "В процес",
+  active: "Активна",
   on_route: "В пътя",
   arrived: "Пристигнала",
   completed: "Завършена",
@@ -43,6 +55,9 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 const STATUS_COLORS: Record<OrderStatus, string> = {
   new: "bg-yellow-100 text-yellow-800",
   assigned: "bg-blue-100 text-blue-800",
+  accepted: "bg-blue-100 text-blue-800",
+  in_progress: "bg-purple-100 text-purple-800",
+  active: "bg-purple-100 text-purple-800",
   on_route: "bg-purple-100 text-purple-800",
   arrived: "bg-green-100 text-green-800",
   completed: "bg-teal-100 text-teal-800",
@@ -51,9 +66,16 @@ const STATUS_COLORS: Record<OrderStatus, string> = {
 
 const DRIVER_STATUS_COLORS: Record<string, string> = {
   online: "bg-green-100 text-green-800",
+  available: "bg-green-100 text-green-800",
   busy: "bg-yellow-100 text-yellow-800",
   offline: "bg-gray-100 text-gray-800",
 };
+
+const ACTIVE_ORDER_STATUSES = ["assigned", "accepted", "in_progress", "active", "on_route", "arrived"] as const;
+
+function isActiveOrderStatus(status: string) {
+  return ACTIVE_ORDER_STATUSES.includes(status as (typeof ACTIVE_ORDER_STATUSES)[number]);
+}
 
 export default function DispatcherDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -128,6 +150,7 @@ export default function DispatcherDashboard() {
   useEffect(() => {
     const interval = setInterval(() => {
       fetchOrders();
+      fetchDrivers();
     }, 15000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
@@ -135,7 +158,7 @@ export default function DispatcherDashboard() {
   // Filter orders by tab
   const filteredOrders = orders.filter((order) => {
     if (selectedTab === "new") return order.status === "new";
-    if (selectedTab === "active") return ["assigned", "on_route", "arrived"].includes(order.status);
+    if (selectedTab === "active") return isActiveOrderStatus(order.status);
     if (selectedTab === "completed") return order.status === "completed";
     return true;
   });
@@ -151,7 +174,7 @@ export default function DispatcherDashboard() {
   });
 
   const newCount = orders.filter((o) => o.status === "new").length;
-  const activeCount = orders.filter((o) => ["assigned", "on_route", "arrived"].includes(o.status)).length;
+  const activeCount = orders.filter((o) => isActiveOrderStatus(o.status)).length;
   const doneCount = orders.filter((o) => o.status === "completed").length;
 
   const tabItems = [
