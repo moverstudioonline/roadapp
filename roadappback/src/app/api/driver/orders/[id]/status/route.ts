@@ -76,6 +76,7 @@ export async function POST(
     .single();
 
   if (error || !updated) {
+    console.error("[driver/orders/[id]/status] order update error", error);
     return NextResponse.json(
       { error: "Failed to update status" },
       { status: 500 }
@@ -92,10 +93,12 @@ export async function POST(
 
   // If completed, set driver back to online
   if (body.status === "completed") {
-    await supabase
+    const releaseResult = await supabase
       .from("drivers")
       .update({ status: "available" })
       .eq("id", auth.data.user.id);
+
+    console.log("[driver/orders/[id]/status] driver release result", releaseResult);
   }
 
   return NextResponse.json({ ok: true, order: updated });

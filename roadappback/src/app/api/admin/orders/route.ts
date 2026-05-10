@@ -107,6 +107,8 @@ export async function PATCH(request: Request) {
     }
 
     if (transferToNextNearest) {
+      console.log("[admin/orders] transfer clicked", { orderId, existingDriverId: existingOrder.driver_id });
+
       if (!existingOrder.driver_id) {
         return NextResponse.json(
           { error: "Поръчката не е зачислена към шофьор" },
@@ -179,18 +181,23 @@ export async function PATCH(request: Request) {
         .single();
 
       if (transferError) {
+        console.error("[admin/orders] transfer order update error", transferError);
         return NextResponse.json({ error: transferError.message }, { status: 500 });
       }
 
-      await supabase
+      const oldDriverResult = await supabase
         .from("drivers")
         .update({ status: "available" })
         .eq("id", existingOrder.driver_id);
 
-      await supabase
+      console.log("[admin/orders] old driver release result", oldDriverResult);
+
+      const newDriverResult = await supabase
         .from("drivers")
         .update({ status: "busy" })
         .eq("id", nextDriver.id);
+
+      console.log("[admin/orders] new driver busy result", newDriverResult);
 
       return NextResponse.json({
         ok: true,
@@ -218,29 +225,36 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) {
+      console.error("[admin/orders] update order error", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     // При анулиране/завършване — освободи шофьора
     if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
-      await supabase
+      const releaseResult = await supabase
         .from("drivers")
         .update({ status: "available" })
         .eq("id", existingOrder.driver_id);
+
+      console.log("[admin/orders] release driver result", releaseResult);
     }
 
     // При смяна на шофьор — стария става online, новия busy
     if (driverId && driverId !== existingOrder.driver_id) {
       if (existingOrder.driver_id) {
-        await supabase
+        const oldDriverResult = await supabase
           .from("drivers")
           .update({ status: "available" })
           .eq("id", existingOrder.driver_id);
+
+        console.log("[admin/orders] old driver release result", oldDriverResult);
       }
-      await supabase
+      const newDriverResult = await supabase
         .from("drivers")
         .update({ status: "busy" })
         .eq("id", driverId);
+
+      console.log("[admin/orders] new driver busy result", newDriverResult);
     }
 
     return NextResponse.json({ ok: true, order: updatedOrder });

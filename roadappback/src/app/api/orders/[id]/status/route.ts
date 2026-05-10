@@ -53,14 +53,17 @@ export async function PATCH(
     .single();
 
   if (updateError) {
+    console.error("[orders/[id]/status] order update error", updateError);
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
   if (body.status === "completed" && order.driver_id) {
-    await supabase
+    const releaseResult = await supabase
       .from("drivers")
       .update({ status: "available" })
       .eq("id", order.driver_id);
+
+    console.log("[orders/[id]/status] driver release result", releaseResult);
   }
 
   return NextResponse.json(updated);

@@ -25,7 +25,7 @@ type Driver = {
   id: string;
   full_name: string;
   phone_number: string;
-  status: "online" | "busy" | "offline";
+  status: "online" | "busy" | "offline" | "available";
   vehicle_type: string | null;
   max_load_capacity: number | null;
   created_at: string;
@@ -141,7 +141,7 @@ export default function DispatcherDashboard() {
   });
 
   // Get online drivers
-  const onlineDrivers = drivers.filter((d) => d.status === "online");
+  const onlineDrivers = drivers.filter((d) => ["online", "available"].includes(d.status));
 
   // Filter drivers by load capacity
   const eligibleDrivers = onlineDrivers.filter((driver) => {
@@ -165,6 +165,11 @@ export default function DispatcherDashboard() {
     if (!selectedOrder) return;
 
     try {
+      console.log("[dispatcher] assign clicked", {
+        orderId: selectedOrder.id,
+        driverId,
+      });
+
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -174,10 +179,20 @@ export default function DispatcherDashboard() {
         }),
       });
 
+      const responseBody = await res.json().catch(() => null);
+      console.log("[dispatcher] assign response", {
+        ok: res.ok,
+        status: res.status,
+        body: responseBody,
+      });
+
       if (res.ok) {
         setShowAssignModal(false);
         setSelectedOrder(null);
         await fetchOrders();
+        await fetchDrivers();
+      } else {
+        alert(responseBody?.error || "Възникна грешка при назначаване на шофьор");
       }
     } catch (err) {
       console.error("Failed to assign driver:", err);
@@ -231,6 +246,8 @@ export default function DispatcherDashboard() {
     if (!confirm("Сигурни ли сте, че искате да отмените поръчката?")) return;
 
     try {
+      console.log("[dispatcher] cancel clicked", { orderId });
+
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -240,8 +257,18 @@ export default function DispatcherDashboard() {
         }),
       });
 
+      const responseBody = await res.json().catch(() => null);
+      console.log("[dispatcher] cancel response", {
+        ok: res.ok,
+        status: res.status,
+        body: responseBody,
+      });
+
       if (res.ok) {
         await fetchOrders();
+        await fetchDrivers();
+      } else {
+        alert(responseBody?.error || "Неуспешно анулиране на поръчката");
       }
     } catch (err) {
       console.error("Failed to cancel order:", err);
@@ -256,6 +283,8 @@ export default function DispatcherDashboard() {
     }
 
     try {
+      console.log("[dispatcher] start clicked", { orderId: order.id });
+
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -265,8 +294,17 @@ export default function DispatcherDashboard() {
         }),
       });
 
+      const responseBody = await res.json().catch(() => null);
+      console.log("[dispatcher] start response", {
+        ok: res.ok,
+        status: res.status,
+        body: responseBody,
+      });
+
       if (res.ok) {
         await fetchOrders();
+      } else {
+        alert(responseBody?.error || "Неуспешно стартиране на поръчката");
       }
     } catch (err) {
       console.error("Failed to start order:", err);
@@ -278,6 +316,8 @@ export default function DispatcherDashboard() {
     if (!confirm("Сигурни ли сте, че искате да завършите поръчката?")) return;
 
     try {
+      console.log("[dispatcher] complete clicked", { orderId });
+
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -287,9 +327,18 @@ export default function DispatcherDashboard() {
         }),
       });
 
+      const responseBody = await res.json().catch(() => null);
+      console.log("[dispatcher] complete response", {
+        ok: res.ok,
+        status: res.status,
+        body: responseBody,
+      });
+
       if (res.ok) {
         await fetchOrders();
         await fetchDrivers();
+      } else {
+        alert(responseBody?.error || "Неуспешно завършване на поръчката");
       }
     } catch (err) {
       console.error("Failed to complete order:", err);
@@ -302,6 +351,8 @@ export default function DispatcherDashboard() {
 
     setTransferringOrderId(orderId);
     try {
+      console.log("[dispatcher] transfer clicked", { orderId });
+
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -311,12 +362,18 @@ export default function DispatcherDashboard() {
         }),
       });
 
+      const responseBody = await res.json().catch(() => null);
+      console.log("[dispatcher] transfer response", {
+        ok: res.ok,
+        status: res.status,
+        body: responseBody,
+      });
+
       if (res.ok) {
         await fetchOrders();
         await fetchDrivers();
       } else {
-        const data = await res.json().catch(() => ({}));
-        alert(data?.error || "Неуспешно прехвърляне на поръчката");
+        alert(responseBody?.error || "Неуспешно прехвърляне на поръчката");
       }
     } catch (err) {
       console.error("Failed to transfer order:", err);
@@ -564,7 +621,7 @@ export default function DispatcherDashboard() {
                       <div className="mt-1 text-xs text-slate-400">Завършени: {driverStats[d.id] ?? 0}</div>
                     </div>
                     <div className="text-sm">
-                      <div className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold ${DRIVER_STATUS_COLORS[d.status]}`}>
+                      <div className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold ${DRIVER_STATUS_COLORS[d.status] ?? DRIVER_STATUS_COLORS.online}`}>
                         {d.status}
                       </div>
                     </div>

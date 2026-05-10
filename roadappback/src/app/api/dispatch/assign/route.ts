@@ -76,6 +76,7 @@ export async function POST(request: Request) {
 
   // Perform assignment in transaction-like manner
   const now = new Date().toISOString();
+  console.log("[dispatch/assign] assign clicked", { orderId, driverId });
 
   const { data: updatedOrder, error: updateError } = await supabase
     .from("orders")
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
     .single();
 
   if (updateError || !updatedOrder) {
+    console.error("[dispatch/assign] order update error", updateError);
     return NextResponse.json(
       { error: "Failed to assign order. It may have been assigned already." },
       { status: 409 }
@@ -109,10 +111,12 @@ export async function POST(request: Request) {
   });
 
   // Update driver status to busy
-  await supabase
+  const driverStatusResult = await supabase
     .from("drivers")
     .update({ status: "busy" })
     .eq("id", driverId);
+
+  console.log("[dispatch/assign] driver status update result", driverStatusResult);
 
   // Send notification to driver if requested
   let notificationResult = null;
