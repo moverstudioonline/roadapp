@@ -44,7 +44,7 @@ export async function PATCH(
     );
   }
 
-  const updates: any = { status: body.status };
+  const updates: { status: string; completed_at?: string } = { status: body.status };
   if (body.status === "completed") updates.completed_at = new Date().toISOString();
 
   const { data: updated, error: updateError } = await supabase

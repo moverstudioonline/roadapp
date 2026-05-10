@@ -2,9 +2,23 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { suggestDrivers } from "@/lib/dispatch/suggest";
 
+type CreateOrderBody = {
+  lat?: number | string;
+  lng?: number | string;
+  address?: string;
+  description?: string;
+  photo_url?: string | null;
+  phone?: string | null;
+  auto_detected_lat?: number | string | null;
+  auto_detected_lng?: number | string | null;
+  location_manually_adjusted?: boolean;
+  vehicle_weight_tons?: number | string | null;
+  vehicle_weight_kg?: number | string | null;
+};
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
+    const body = (await req.json()) as CreateOrderBody;
 
     // Extract fields
     const {
@@ -18,7 +32,7 @@ export async function POST(req: Request) {
       auto_detected_lng,
       location_manually_adjusted,
       vehicle_weight_tons,
-    } = body as any;
+    } = body;
 
     const pickupLatNum = lat != null ? Number(lat) : null;
     const pickupLngNum = lng != null ? Number(lng) : null;
@@ -59,7 +73,22 @@ export async function POST(req: Request) {
     }
 
     // Call matching engine directly (do not call the protected route)
-    let assignedDriver: any = null;
+    let assignedDriver:
+      | {
+          driverId: string;
+          fullName: string;
+          phone: string;
+          currentLat: number | null;
+          currentLng: number | null;
+          status: string;
+          activeOrdersCount: number;
+          lastAssignmentAt: string | null;
+          distanceKm: number | null;
+          vehiclePlate: string | null;
+          vehicleType: string | null;
+          score: number;
+        }
+      | null = null;
     try {
       const candidates = await suggestDrivers({
         pickupLat: pickupLatNum,
@@ -79,7 +108,7 @@ export async function POST(req: Request) {
           .single();
 
         // If driver is online, fetch their active orders separately (no join)
-        let activeOrders: any[] = [];
+        let activeOrders: Array<{ id: string; status: string }> = [];
         if (driverCheck && driverCheck.status === 'online') {
           const { data: driverOrders } = await supabase
             .from('orders')

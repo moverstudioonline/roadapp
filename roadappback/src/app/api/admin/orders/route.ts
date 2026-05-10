@@ -1,6 +1,28 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
+type OrderRow = {
+  id: string;
+  driver_id: string | null;
+  status: string;
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  vehicle_weight_kg: number | null;
+  vehicle_weight_tons: number | null;
+  completed_at: string | null;
+};
+
+type DriverRow = {
+  id: string;
+  full_name?: string | null;
+  phone_number?: string | null;
+  vehicle_type?: string | null;
+  current_lat?: number | null;
+  current_lng?: number | null;
+  max_load_capacity?: number | null;
+  status?: string;
+};
+
 function haversineDistanceKm(
   lat1: number,
   lng1: number,
@@ -35,10 +57,10 @@ export async function GET() {
 
     // Вземи driver данните отделно за поръчките с driver_id
     const driverIds = [...new Set(orders
-      .map((o: any) => o.driver_id)
+      .map((o: OrderRow) => o.driver_id)
       .filter(Boolean))];
 
-    let driversMap: Record<string, any> = {};
+    let driversMap: Record<string, DriverRow> = {};
 
     if (driverIds.length > 0) {
       const { data: drivers } = await supabase
@@ -47,11 +69,11 @@ export async function GET() {
         .in("id", driverIds);
 
       driversMap = Object.fromEntries(
-        (drivers || []).map((d: any) => [d.id, d])
+        (drivers || []).map((d: DriverRow) => [d.id, d])
       );
     }
 
-    const ordersWithDrivers = orders.map((o: any) => ({
+    const ordersWithDrivers = orders.map((o: OrderRow) => ({
       ...o,
       driver: o.driver_id ? driversMap[o.driver_id] ?? null : null,
     }));
@@ -147,7 +169,7 @@ export async function PATCH(request: Request) {
       }
 
       const candidates = (onlineDrivers || [])
-        .filter((driver: any) => {
+        .filter((driver: DriverRow) => {
           if (driver.id === existingOrder.driver_id) return false;
           if (driver.current_lat == null || driver.current_lng == null) return false;
 
@@ -157,7 +179,7 @@ export async function PATCH(request: Request) {
 
           return true;
         })
-        .map((driver: any) => ({
+        .map((driver: DriverRow) => ({
           ...driver,
           distanceKm: haversineDistanceKm(
             pickupLat,
@@ -166,7 +188,7 @@ export async function PATCH(request: Request) {
             Number(driver.current_lng)
           ),
         }))
-        .sort((a: any, b: any) => a.distanceKm - b.distanceKm);
+        .sort((a, b) => a.distanceKm - b.distanceKm);
 
       if (candidates.length === 0) {
         return NextResponse.json(
@@ -265,7 +287,11 @@ export async function PATCH(request: Request) {
       });
     }
 
-    const updateData: any = {};
+    const updateData: {
+      status?: string;
+      driver_id?: string | null;
+      completed_at?: string;
+    } = {};
     if (status !== undefined) updateData.status = status;
     if (driverId !== undefined) updateData.driver_id = driverId;
 
