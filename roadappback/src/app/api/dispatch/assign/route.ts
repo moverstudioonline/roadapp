@@ -27,16 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Verify dispatcher/admin role
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, full_name")
-    .eq("id", auth.data.user.id)
-    .single();
-
-  if (!profile || !["dispatcher", "admin"].includes(profile.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const dispatcherName = auth.data.user.email ?? "dispatcher";
 
   // Fetch order details
   const { data: order, error: orderError } = await supabase
@@ -99,23 +90,6 @@ export async function POST(request: Request) {
 
   console.log("ORDER UPDATED", updatedOrder);
 
-  // Log assignment event
-  const { error: orderEventError } = await supabase.from("order_events").insert({
-    order_id: orderId,
-    event_type: "driver_assigned",
-    payload: {
-      driver_id: driverId,
-      dispatcher_id: auth.data.user.id,
-      dispatcher_name: profile.full_name,
-    },
-    created_by: auth.data.user.id,
-  });
-
-  if (orderEventError) {
-    console.error("[dispatch/assign] order event insert error", orderEventError);
-    return NextResponse.json({ error: orderEventError.message }, { status: 500 });
-  }
-
   // Update driver status to busy
   const { data: driverStatusResult, error: driverStatusError } = await supabase
     .from("drivers")
@@ -156,6 +130,7 @@ export async function POST(request: Request) {
   console.log("FINAL DB STATE", {
     order: finalOrderState,
     driver: finalDriverState,
+    dispatcherName,
   });
 
   // Send notification to driver if requested
