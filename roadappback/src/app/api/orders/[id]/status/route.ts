@@ -56,5 +56,12 @@ export async function PATCH(
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
+  if (body.status === "completed" && order.driver_id) {
+    await supabase
+      .from("drivers")
+      .update({ status: "available" })
+      .eq("id", order.driver_id);
+  }
+
   return NextResponse.json(updated);
 }

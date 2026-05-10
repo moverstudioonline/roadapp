@@ -67,9 +67,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Driver not found" }, { status: 404 });
   }
 
-  if (driver.status !== "online") {
+  if (!["online", "available"].includes(driver.status)) {
     return NextResponse.json(
-      { error: "Driver is not online" },
+      { error: "Driver is not available" },
       { status: 400 }
     );
   }

@@ -134,7 +134,7 @@ export async function PATCH(request: Request) {
       const { data: onlineDrivers, error: driversError } = await supabase
         .from("drivers")
         .select("id, current_lat, current_lng, max_load_capacity")
-        .eq("status", "online");
+        .in("status", ["online", "available"]);
 
       if (driversError) {
         return NextResponse.json({ error: driversError.message }, { status: 500 });
@@ -184,7 +184,7 @@ export async function PATCH(request: Request) {
 
       await supabase
         .from("drivers")
-        .update({ status: "online" })
+        .update({ status: "available" })
         .eq("id", existingOrder.driver_id);
 
       await supabase
@@ -225,7 +225,7 @@ export async function PATCH(request: Request) {
     if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
       await supabase
         .from("drivers")
-        .update({ status: "online" })
+        .update({ status: "available" })
         .eq("id", existingOrder.driver_id);
     }
 
@@ -234,7 +234,7 @@ export async function PATCH(request: Request) {
       if (existingOrder.driver_id) {
         await supabase
           .from("drivers")
-          .update({ status: "online" })
+          .update({ status: "available" })
           .eq("id", existingOrder.driver_id);
       }
       await supabase

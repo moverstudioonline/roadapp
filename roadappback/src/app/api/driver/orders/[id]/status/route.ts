@@ -94,7 +94,7 @@ export async function POST(
   if (body.status === "completed") {
     await supabase
       .from("drivers")
-      .update({ status: "online" })
+      .update({ status: "available" })
       .eq("id", auth.data.user.id);
   }
 
