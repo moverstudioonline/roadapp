@@ -14,6 +14,8 @@ export async function PATCH(
   const { id: orderId } = await params;
   const body = (await request.json()) as { status?: string };
 
+  console.log("ACTION START", { action: "status-update", orderId, status: body.status });
+
   if (!body.status) {
     return NextResponse.json({ error: "status is required" }, { status: 400 });
   }
@@ -57,7 +59,7 @@ export async function PATCH(
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
-  console.log("UPDATED ORDER:", updated);
+  console.log("ORDER UPDATED", updated);
 
   if (body.status === "completed" && order.driver_id) {
     const { data: releaseResult, error: releaseError } = await supabase
@@ -72,8 +74,37 @@ export async function PATCH(
       return NextResponse.json({ error: releaseError.message }, { status: 500 });
     }
 
-    console.log("[orders/[id]/status] driver release result", releaseResult);
+    console.log("DRIVER UPDATED", releaseResult);
   }
+
+  const { data: finalOrderState, error: finalOrderStateError } = await supabase
+    .from("orders")
+    .select("id, status, driver_id, completed_at")
+    .eq("id", orderId)
+    .single();
+
+  if (finalOrderStateError) {
+    console.error("[orders/[id]/status] final order state error", finalOrderStateError);
+    return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+  }
+
+  const { data: finalDriverState, error: finalDriverStateError } = order.driver_id
+    ? await supabase
+        .from("drivers")
+        .select("id, status")
+        .eq("id", order.driver_id)
+        .single()
+    : { data: null, error: null };
+
+  if (finalDriverStateError) {
+    console.error("[orders/[id]/status] final driver state error", finalDriverStateError);
+    return NextResponse.json({ error: finalDriverStateError.message }, { status: 500 });
+  }
+
+  console.log("FINAL DB STATE", {
+    order: finalOrderState,
+    driver: finalDriverState,
+  });
 
   return NextResponse.json(updated);
 }

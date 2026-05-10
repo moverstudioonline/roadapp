@@ -107,7 +107,11 @@ export async function PATCH(request: Request) {
     }
 
     if (transferToNextNearest) {
-      console.log("[admin/orders] transfer clicked", { orderId, existingDriverId: existingOrder.driver_id });
+      console.log("ACTION START", {
+        action: "transfer",
+        orderId,
+        existingDriverId: existingOrder.driver_id,
+      });
 
       if (!existingOrder.driver_id) {
         return NextResponse.json(
@@ -185,7 +189,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: transferError.message }, { status: 500 });
       }
 
-      console.log("UPDATED ORDER:", updatedOrder);
+      console.log("ORDER UPDATED", updatedOrder);
 
       const { data: oldDriverResult, error: oldDriverError } = await supabase
         .from("drivers")
@@ -199,7 +203,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: oldDriverError.message }, { status: 500 });
       }
 
-      console.log("[admin/orders] old driver release result", oldDriverResult);
+      console.log("DRIVER UPDATED", oldDriverResult);
 
       const { data: newDriverResult, error: newDriverError } = await supabase
         .from("drivers")
@@ -213,7 +217,46 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: newDriverError.message }, { status: 500 });
       }
 
-      console.log("[admin/orders] new driver busy result", newDriverResult);
+      console.log("DRIVER UPDATED", newDriverResult);
+
+      const { data: finalOrderState, error: finalOrderStateError } = await supabase
+        .from("orders")
+        .select("id, status, driver_id, completed_at")
+        .eq("id", orderId)
+        .single();
+
+      if (finalOrderStateError) {
+        console.error("[admin/orders] final transfer order state error", finalOrderStateError);
+        return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+      }
+
+      const { data: finalOldDriverState, error: finalOldDriverStateError } = await supabase
+        .from("drivers")
+        .select("id, status")
+        .eq("id", existingOrder.driver_id)
+        .single();
+
+      if (finalOldDriverStateError) {
+        console.error("[admin/orders] final old driver state error", finalOldDriverStateError);
+        return NextResponse.json({ error: finalOldDriverStateError.message }, { status: 500 });
+      }
+
+      const { data: finalNewDriverState, error: finalNewDriverStateError } = await supabase
+        .from("drivers")
+        .select("id, status")
+        .eq("id", nextDriver.id)
+        .single();
+
+      if (finalNewDriverStateError) {
+        console.error("[admin/orders] final new driver state error", finalNewDriverStateError);
+        return NextResponse.json({ error: finalNewDriverStateError.message }, { status: 500 });
+      }
+
+      console.log("FINAL DB STATE", {
+        order: finalOrderState,
+        oldDriver: finalOldDriverState,
+        newDriver: finalNewDriverState,
+      });
 
       return NextResponse.json({
         ok: true,
@@ -250,7 +293,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    console.log("UPDATED ORDER:", updatedOrder);
+    console.log("ORDER UPDATED", updatedOrder);
 
     // При анулиране/завършване — освободи шофьора
     if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
@@ -266,7 +309,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: releaseError.message }, { status: 500 });
       }
 
-      console.log("[admin/orders] release driver result", releaseResult);
+      console.log("DRIVER UPDATED", releaseResult);
     }
 
     // При смяна на шофьор — стария става online, новия busy
@@ -284,7 +327,7 @@ export async function PATCH(request: Request) {
           return NextResponse.json({ error: oldDriverError.message }, { status: 500 });
         }
 
-        console.log("[admin/orders] old driver release result", oldDriverResult);
+        console.log("DRIVER UPDATED", oldDriverResult);
       }
       const { data: newDriverResult, error: newDriverError } = await supabase
         .from("drivers")
@@ -298,8 +341,37 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: newDriverError.message }, { status: 500 });
       }
 
-      console.log("[admin/orders] new driver busy result", newDriverResult);
+      console.log("DRIVER UPDATED", newDriverResult);
     }
+
+    const { data: finalOrderState, error: finalOrderStateError } = await supabase
+      .from("orders")
+      .select("id, status, driver_id, completed_at")
+      .eq("id", orderId)
+      .single();
+
+    if (finalOrderStateError) {
+      console.error("[admin/orders] final order state error", finalOrderStateError);
+      return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+    }
+
+    const { data: finalDriverState, error: finalDriverStateError } = existingOrder.driver_id
+      ? await supabase
+          .from("drivers")
+          .select("id, status")
+          .eq("id", existingOrder.driver_id)
+          .single()
+      : { data: null, error: null };
+
+    if (finalDriverStateError) {
+      console.error("[admin/orders] final driver state error", finalDriverStateError);
+      return NextResponse.json({ error: finalDriverStateError.message }, { status: 500 });
+    }
+
+    console.log("FINAL DB STATE", {
+      order: finalOrderState,
+      driver: finalDriverState,
+    });
 
     return NextResponse.json({ ok: true, order: updatedOrder });
   } catch (err) {

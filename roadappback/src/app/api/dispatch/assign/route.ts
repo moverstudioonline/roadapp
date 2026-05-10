@@ -75,8 +75,7 @@ export async function POST(request: Request) {
   }
 
   // Perform assignment in transaction-like manner
-  const now = new Date().toISOString();
-  console.log("[dispatch/assign] assign clicked", { orderId, driverId });
+  console.log("ACTION START", { action: "assign", orderId, driverId });
 
   const { data: updatedOrder, error: updateError } = await supabase
     .from("orders")
@@ -98,7 +97,7 @@ export async function POST(request: Request) {
     );
   }
 
-  console.log("UPDATED ORDER:", updatedOrder);
+  console.log("ORDER UPDATED", updatedOrder);
 
   // Log assignment event
   const { error: orderEventError } = await supabase.from("order_events").insert({
@@ -130,7 +129,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: driverStatusError.message }, { status: 500 });
   }
 
-  console.log("[dispatch/assign] driver status update result", driverStatusResult);
+  console.log("DRIVER UPDATED", driverStatusResult);
+
+  const { data: finalOrderState, error: finalOrderStateError } = await supabase
+    .from("orders")
+    .select("id, status, driver_id, completed_at")
+    .eq("id", orderId)
+    .single();
+
+  if (finalOrderStateError) {
+    console.error("[dispatch/assign] final order state error", finalOrderStateError);
+    return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+  }
+
+  const { data: finalDriverState, error: finalDriverStateError } = await supabase
+    .from("drivers")
+    .select("id, status")
+    .eq("id", driverId)
+    .single();
+
+  if (finalDriverStateError) {
+    console.error("[dispatch/assign] final driver state error", finalDriverStateError);
+    return NextResponse.json({ error: finalDriverStateError.message }, { status: 500 });
+  }
+
+  console.log("FINAL DB STATE", {
+    order: finalOrderState,
+    driver: finalDriverState,
+  });
 
   // Send notification to driver if requested
   let notificationResult = null;
