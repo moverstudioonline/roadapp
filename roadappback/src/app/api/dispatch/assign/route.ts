@@ -98,8 +98,10 @@ export async function POST(request: Request) {
     );
   }
 
+  console.log("UPDATED ORDER:", updatedOrder);
+
   // Log assignment event
-  await supabase.from("order_events").insert({
+  const { error: orderEventError } = await supabase.from("order_events").insert({
     order_id: orderId,
     event_type: "driver_assigned",
     payload: {
@@ -110,11 +112,23 @@ export async function POST(request: Request) {
     created_by: auth.data.user.id,
   });
 
+  if (orderEventError) {
+    console.error("[dispatch/assign] order event insert error", orderEventError);
+    return NextResponse.json({ error: orderEventError.message }, { status: 500 });
+  }
+
   // Update driver status to busy
-  const driverStatusResult = await supabase
+  const { data: driverStatusResult, error: driverStatusError } = await supabase
     .from("drivers")
     .update({ status: "busy" })
-    .eq("id", driverId);
+    .eq("id", driverId)
+    .select("id, status")
+    .single();
+
+  if (driverStatusError) {
+    console.error("[dispatch/assign] driver status update error", driverStatusError);
+    return NextResponse.json({ error: driverStatusError.message }, { status: 500 });
+  }
 
   console.log("[dispatch/assign] driver status update result", driverStatusResult);
 

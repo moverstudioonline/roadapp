@@ -99,14 +99,25 @@ export async function POST(req: Request) {
             .select('*')
             .single();
 
-          if (!updateError) {
+          if (updateError || !updatedOrder) {
+            console.error('[orders] auto-assign order update error', updateError);
+          } else {
+            console.log('UPDATED ORDER:', updatedOrder);
+
             // Mark driver as busy to prevent double booking
-            await supabase
+            const { data: busyDriver, error: driverBusyError } = await supabase
               .from('drivers')
               .update({ status: 'busy' })
-              .eq('id', selected.driverId);
+              .eq('id', selected.driverId)
+              .select('id, status')
+              .single();
 
-            assignedDriver = selected;
+            if (driverBusyError) {
+              console.error('[orders] auto-assign driver busy update error', driverBusyError);
+            } else {
+              console.log('UPDATED DRIVER:', busyDriver);
+              assignedDriver = selected;
+            }
           }
         }
       }
