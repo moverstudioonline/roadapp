@@ -494,9 +494,9 @@ export default function DispatcherDashboard() {
   };
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_#1e293b_0,_#0f172a_32%,_#e2e8f0_100%)] text-slate-900">
-      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.72)_35%,rgba(226,232,240,0.98)_100%)]" />
-      <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+    <main className="relative min-h-screen bg-[radial-gradient(circle_at_top,_#1e293b_0,_#0f172a_32%,_#e2e8f0_100%)] text-slate-900">
+      <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.72)_35%,rgba(226,232,240,0.98)_100%)]" />
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
         <header className="rounded-[1.75rem] border border-white/10 bg-slate-950/85 px-5 py-4 text-white shadow-2xl shadow-slate-950/30 backdrop-blur md:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
