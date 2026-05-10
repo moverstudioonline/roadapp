@@ -106,7 +106,13 @@ export default function DispatcherDashboard() {
       const res = await fetch("/api/admin/orders", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setOrders(Array.isArray(data) ? data : []);
+        const ordersArray = Array.isArray(data) ? data : [];
+        
+        // DEBUG: Log all statuses
+        console.log("[DEBUG] fetchOrders - Total orders:", ordersArray.length);
+        console.log("[DEBUG] fetchOrders - Statuses:", ordersArray.map((o: Order) => ({ id: o.id.slice(0, 8), status: o.status, driver_id: o.driver_id })));
+        
+        setOrders(ordersArray);
       }
     } catch (err) {
       console.error("Failed to fetch orders:", err);
@@ -161,10 +167,19 @@ export default function DispatcherDashboard() {
   // Filter orders by tab
   const filteredOrders = orders.filter((order) => {
     if (selectedTab === "new") return order.status === "new";
-    if (selectedTab === "active") return isActiveOrderStatus(order.status);
+    if (selectedTab === "active") {
+      const isActive = isActiveOrderStatus(order.status);
+      if (!isActive) {
+        console.log(`[DEBUG] Filtering out non-active order ${order.id.slice(0, 8)}: status="${order.status}" (expected one of: ${ACTIVE_ORDER_STATUSES.join(", ")})`);
+      }
+      return isActive;
+    }
     if (selectedTab === "completed") return order.status === "completed";
     return true;
   });
+
+  // DEBUG: Log filtered results
+  console.log(`[DEBUG] filteredOrders for tab="${selectedTab}": ${filteredOrders.length} of ${orders.length} total`);
 
   // Get online drivers
   const onlineDrivers = drivers.filter((d) => d.status === "online");
@@ -193,6 +208,7 @@ export default function DispatcherDashboard() {
     try {
       console.log("[dispatcher] assign clicked", {
         orderId: selectedOrder.id,
+        currentStatus: selectedOrder.status,
         driverId,
       });
 
@@ -202,6 +218,7 @@ export default function DispatcherDashboard() {
         body: JSON.stringify({
           orderId: selectedOrder.id,
           driverId,
+          status: "assigned", // IMPORTANT: Set status to assigned when assigning driver
         }),
       });
 
@@ -209,6 +226,7 @@ export default function DispatcherDashboard() {
       console.log("[dispatcher] assign response", {
         ok: res.ok,
         status: res.status,
+        returnedStatus: responseBody?.order?.status,
         body: responseBody,
       });
 
