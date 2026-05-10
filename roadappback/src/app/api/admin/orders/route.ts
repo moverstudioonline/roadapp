@@ -148,7 +148,7 @@ export async function PATCH(request: Request) {
           if (driver.current_lat == null || driver.current_lng == null) return false;
 
           if (orderWeightKg != null && driver.max_load_capacity != null) {
-            return Number(driver.max_load_capacity) > orderWeightKg;
+            return Number(driver.max_load_capacity) >= orderWeightKg;
           }
 
           return true;
@@ -209,6 +209,11 @@ export async function PATCH(request: Request) {
     const updateData: any = {};
     if (status !== undefined) updateData.status = status;
     if (driverId !== undefined) updateData.driver_id = driverId;
+
+    // Set completed_at when marking as completed
+    if (status === "completed") {
+      updateData.completed_at = new Date().toISOString();
+    }
 
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json(

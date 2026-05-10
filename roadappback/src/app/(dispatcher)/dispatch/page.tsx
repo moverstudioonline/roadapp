@@ -95,6 +95,10 @@ export default function DispatcherDashboard() {
   const [newDriverCapacity, setNewDriverCapacity] = useState("");
   const [addingDriver, setAddingDriver] = useState(false);
   const [transferringOrderId, setTransferringOrderId] = useState<string | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   // Fetch orders
   const fetchOrders = useCallback(async () => {
@@ -267,6 +271,8 @@ export default function DispatcherDashboard() {
   const handleCancelOrder = async (orderId: string) => {
     if (!confirm("Сигурни ли сте, че искате да отмените поръчката?")) return;
 
+    setCancellingOrderId(orderId);
+    setActionError(null);
     try {
       console.log("[dispatcher] cancel clicked", { orderId });
 
@@ -287,13 +293,19 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
-        await fetchOrders();
-        await fetchDrivers();
+        setActionSuccess("Поръчката е успешно отменена");
+        setTimeout(() => setActionSuccess(null), 3000);
+        await Promise.all([fetchOrders(), fetchDrivers()]);
       } else {
-        alert(responseBody?.error || "Неуспешно анулиране на поръчката");
+        const errorMsg = responseBody?.error || "Неуспешно анулиране на поръчката";
+        setActionError(errorMsg);
+        console.error("[dispatcher] cancel error:", errorMsg);
       }
     } catch (err) {
       console.error("Failed to cancel order:", err);
+      setActionError("Възникна грешка при анулиране на поръчката");
+    } finally {
+      setCancellingOrderId(null);
     }
   };
 
@@ -337,6 +349,8 @@ export default function DispatcherDashboard() {
   const handleCompleteOrder = async (orderId: string) => {
     if (!confirm("Сигурни ли сте, че искате да завършите поръчката?")) return;
 
+    setCompletingOrderId(orderId);
+    setActionError(null);
     try {
       console.log("[dispatcher] complete clicked", { orderId });
 
@@ -357,13 +371,19 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
-        await fetchOrders();
-        await fetchDrivers();
+        setActionSuccess("Поръчката е успешно завършена");
+        setTimeout(() => setActionSuccess(null), 3000);
+        await Promise.all([fetchOrders(), fetchDrivers()]);
       } else {
-        alert(responseBody?.error || "Неуспешно завършване на поръчката");
+        const errorMsg = responseBody?.error || "Неуспешно завършване на поръчката";
+        setActionError(errorMsg);
+        console.error("[dispatcher] complete error:", errorMsg);
       }
     } catch (err) {
       console.error("Failed to complete order:", err);
+      setActionError("Възникна грешка при завършване на поръчката");
+    } finally {
+      setCompletingOrderId(null);
     }
   };
 
@@ -372,6 +392,7 @@ export default function DispatcherDashboard() {
     if (!confirm("Да прехвърля ли поръчката към следващия най-близък шофьор?")) return;
 
     setTransferringOrderId(orderId);
+    setActionError(null);
     try {
       console.log("[dispatcher] transfer clicked", { orderId });
 
@@ -392,14 +413,17 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
-        await fetchOrders();
-        await fetchDrivers();
+        setActionSuccess("Поръчката е успешно прехвърлена");
+        setTimeout(() => setActionSuccess(null), 3000);
+        await Promise.all([fetchOrders(), fetchDrivers()]);
       } else {
-        alert(responseBody?.error || "Неуспешно прехвърляне на поръчката");
+        const errorMsg = responseBody?.error || "Неуспешно прехвърляне на поръчката";
+        setActionError(errorMsg);
+        console.error("[dispatcher] transfer error:", errorMsg);
       }
     } catch (err) {
       console.error("Failed to transfer order:", err);
-      alert("Възникна грешка при прехвърлянето");
+      setActionError("Възникна грешка при прехвърлянето");
     } finally {
       setTransferringOrderId(null);
     }
@@ -514,6 +538,16 @@ export default function DispatcherDashboard() {
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
           <div className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.14)] backdrop-blur md:p-6">
+            {actionError && (
+              <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {actionError}
+              </div>
+            )}
+            {actionSuccess && (
+              <div className="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {actionSuccess}
+              </div>
+            )}
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-2xl font-black tracking-tight text-slate-950">📦 Поръчки</h2>
@@ -582,15 +616,17 @@ export default function DispatcherDashboard() {
                           </button>
                           <button
                             onClick={() => handleCancelOrder(order.id)}
-                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                            disabled={cancellingOrderId === order.id}
+                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                           >
-                            Анулиране
+                            {cancellingOrderId === order.id ? "Отм..." : "Анулиране"}
                           </button>
                           <button
                             onClick={() => handleCompleteOrder(order.id)}
-                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                            disabled={completingOrderId === order.id}
+                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                           >
-                            Завършена
+                            {completingOrderId === order.id ? "Зав..." : "Завършена"}
                           </button>
                           <button
                             onClick={() => handleTransferOrder(order.id)}
@@ -604,15 +640,17 @@ export default function DispatcherDashboard() {
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <button
                             onClick={() => handleCancelOrder(order.id)}
-                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                            disabled={cancellingOrderId === order.id}
+                            className="rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                           >
-                            Анулиране
+                            {cancellingOrderId === order.id ? "Отм..." : "Анулиране"}
                           </button>
                           <button
                             onClick={() => handleCompleteOrder(order.id)}
-                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                            disabled={completingOrderId === order.id}
+                            className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                           >
-                            Завършена
+                            {completingOrderId === order.id ? "Зав..." : "Завършена"}
                           </button>
                         </div>
                       )}
