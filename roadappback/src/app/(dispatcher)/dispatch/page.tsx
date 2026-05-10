@@ -34,7 +34,7 @@ type Driver = {
   id: string;
   full_name: string;
   phone_number: string;
-  status: "online" | "busy" | "offline" | "available";
+  status: "online" | "busy" | "offline";
   vehicle_type: string | null;
   max_load_capacity: number | null;
   created_at: string;
@@ -66,12 +66,11 @@ const STATUS_COLORS: Record<OrderStatus, string> = {
 
 const DRIVER_STATUS_COLORS: Record<string, string> = {
   online: "bg-green-100 text-green-800",
-  available: "bg-green-100 text-green-800",
   busy: "bg-yellow-100 text-yellow-800",
   offline: "bg-gray-100 text-gray-800",
 };
 
-const ACTIVE_ORDER_STATUSES = ["assigned", "accepted", "in_progress", "active", "on_route", "arrived"] as const;
+const ACTIVE_ORDER_STATUSES = ["assigned", "accepted", "in_progress"] as const;
 
 function isActiveOrderStatus(status: string) {
   return ACTIVE_ORDER_STATUSES.includes(status as (typeof ACTIVE_ORDER_STATUSES)[number]);
@@ -164,7 +163,7 @@ export default function DispatcherDashboard() {
   });
 
   // Get online drivers
-  const onlineDrivers = drivers.filter((d) => ["online", "available"].includes(d.status));
+  const onlineDrivers = drivers.filter((d) => d.status === "online");
 
   // Filter drivers by load capacity
   const eligibleDrivers = onlineDrivers.filter((driver) => {

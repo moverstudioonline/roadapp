@@ -60,7 +60,7 @@ export async function PATCH(
   if (body.status === "completed" && order.driver_id) {
     const releaseResult = await supabase
       .from("drivers")
-      .update({ status: "available" })
+      .update({ status: "online" })
       .eq("id", order.driver_id);
 
     console.log("[orders/[id]/status] driver release result", releaseResult);

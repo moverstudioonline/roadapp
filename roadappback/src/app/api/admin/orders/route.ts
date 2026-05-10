@@ -136,7 +136,7 @@ export async function PATCH(request: Request) {
       const { data: onlineDrivers, error: driversError } = await supabase
         .from("drivers")
         .select("id, current_lat, current_lng, max_load_capacity")
-        .in("status", ["online", "available"]);
+        .eq("status", "online");
 
       if (driversError) {
         return NextResponse.json({ error: driversError.message }, { status: 500 });
@@ -187,7 +187,7 @@ export async function PATCH(request: Request) {
 
       const oldDriverResult = await supabase
         .from("drivers")
-        .update({ status: "available" })
+        .update({ status: "online" })
         .eq("id", existingOrder.driver_id);
 
       console.log("[admin/orders] old driver release result", oldDriverResult);
@@ -233,7 +233,7 @@ export async function PATCH(request: Request) {
     if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
       const releaseResult = await supabase
         .from("drivers")
-        .update({ status: "available" })
+        .update({ status: "online" })
         .eq("id", existingOrder.driver_id);
 
       console.log("[admin/orders] release driver result", releaseResult);
@@ -244,7 +244,7 @@ export async function PATCH(request: Request) {
       if (existingOrder.driver_id) {
         const oldDriverResult = await supabase
           .from("drivers")
-          .update({ status: "available" })
+          .update({ status: "online" })
           .eq("id", existingOrder.driver_id);
 
         console.log("[admin/orders] old driver release result", oldDriverResult);

@@ -80,7 +80,7 @@ export async function POST(req: Request) {
 
         // If driver is online, fetch their active orders separately (no join)
         let activeOrders: any[] = [];
-        if (driverCheck && ["online", "available"].includes(driverCheck.status)) {
+        if (driverCheck && driverCheck.status === 'online') {
           const { data: driverOrders } = await supabase
             .from('orders')
             .select('id, status')
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
         }
 
         if (driverCheck && activeOrders.length === 0) {
-          // Driver is available, assign them and mark driver as busy
+          // Driver is online, assign them and mark driver as busy
           const { data: updatedOrder, error: updateError } = await supabase
             .from('orders')
             .update({ driver_id: selected.driverId, status: 'assigned' })

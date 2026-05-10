@@ -35,7 +35,7 @@ export async function PATCH(request: Request) {
   }
 
   const body = (await request.json()) as { status?: string };
-  const allowed = ["available", "offline", "busy"];
+  const allowed = ["online", "offline", "busy"];
 
   if (!body.status || !allowed.includes(body.status)) {
     return NextResponse.json(

@@ -37,7 +37,7 @@ export default function DriverDashboardPage() {
       if (res.ok) {
         const data = await res.json();
         setDriver(data);
-        setIsOnline(data?.status === "available" || data?.status === "online");
+        setIsOnline(data?.status === "online");
       }
     } catch (err) {
       console.error(err);
@@ -73,14 +73,13 @@ export default function DriverDashboardPage() {
   const toggleOnline = async () => {
     setActionLoading(true);
     try {
-      const newStatus = isOnline ? "offline" : "available";
+      const newStatus = isOnline ? "offline" : "online";
       const res = await fetch("/api/driver/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
-        setIsOnline(!isOnline);
         await fetchProfile();
       } else {
         setError("Възникна грешка при смяна на статуса");

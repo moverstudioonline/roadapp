@@ -95,7 +95,7 @@ export async function POST(
   if (body.status === "completed") {
     const releaseResult = await supabase
       .from("drivers")
-      .update({ status: "available" })
+      .update({ status: "online" })
       .eq("id", auth.data.user.id);
 
     console.log("[driver/orders/[id]/status] driver release result", releaseResult);
