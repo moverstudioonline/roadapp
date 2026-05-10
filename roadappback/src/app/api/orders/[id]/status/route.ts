@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
-  assigned: ["on_route"],
-  on_route: ["arrived"],
-  arrived: ["completed"],
+  assigned: ["in_progress"],
+  in_progress: ["completed"],
 };
 
 export async function PATCH(

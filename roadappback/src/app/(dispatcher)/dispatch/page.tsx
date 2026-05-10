@@ -5,11 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 type OrderStatus =
   | "new"
   | "assigned"
-  | "accepted"
   | "in_progress"
-  | "active"
-  | "on_route"
-  | "arrived"
   | "completed"
   | "cancelled";
 
@@ -43,11 +39,7 @@ type Driver = {
 const STATUS_LABELS: Record<OrderStatus, string> = {
   new: "Нова",
   assigned: "Назначена",
-  accepted: "Приета",
   in_progress: "В процес",
-  active: "Активна",
-  on_route: "В пътя",
-  arrived: "Пристигнала",
   completed: "Завършена",
   cancelled: "Отменена",
 };
@@ -55,11 +47,7 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 const STATUS_COLORS: Record<OrderStatus, string> = {
   new: "bg-yellow-100 text-yellow-800",
   assigned: "bg-blue-100 text-blue-800",
-  accepted: "bg-blue-100 text-blue-800",
   in_progress: "bg-purple-100 text-purple-800",
-  active: "bg-purple-100 text-purple-800",
-  on_route: "bg-purple-100 text-purple-800",
-  arrived: "bg-green-100 text-green-800",
   completed: "bg-teal-100 text-teal-800",
   cancelled: "bg-red-100 text-red-800",
 };
@@ -70,7 +58,7 @@ const DRIVER_STATUS_COLORS: Record<string, string> = {
   offline: "bg-gray-100 text-gray-800",
 };
 
-const ACTIVE_ORDER_STATUSES = ["assigned", "accepted", "in_progress"] as const;
+const ACTIVE_ORDER_STATUSES = ["assigned", "in_progress"] as const;
 
 function isActiveOrderStatus(status: string) {
   return ACTIVE_ORDER_STATUSES.includes(status as (typeof ACTIVE_ORDER_STATUSES)[number]);
@@ -188,7 +176,7 @@ export default function DispatcherDashboard() {
   const eligibleDrivers = onlineDrivers.filter((driver) => {
     if (!selectedOrder?.vehicle_weight_kg) return true; // no weight = all drivers ok
     if (!driver.max_load_capacity) return true; // no limit set = allow
-    return driver.max_load_capacity >= selectedOrder.vehicle_weight_kg;
+    return Number(driver.max_load_capacity) * 1000 >= (selectedOrder.vehicle_weight_kg ?? 0);
   });
 
   const newCount = orders.filter((o) => o.status === "new").length;
@@ -342,7 +330,7 @@ export default function DispatcherDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: order.id,
-          status: "on_route",
+          status: "in_progress",
         }),
       });
 
@@ -627,7 +615,7 @@ export default function DispatcherDashboard() {
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           <button
                             onClick={() => handleStartOrder(order)}
-                            disabled={order.status === "on_route" || order.status === "arrived"}
+                            disabled={order.status === "in_progress"}
                             className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300"
                           >
                             Изпълнява се

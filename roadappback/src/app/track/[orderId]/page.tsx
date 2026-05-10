@@ -22,7 +22,7 @@ const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   )
 });
 
-type OrderStatus = "new" | "assigned" | "on_route" | "arrived" | "completed" | "cancelled";
+type OrderStatus = "new" | "assigned" | "in_progress" | "completed" | "cancelled";
 
 type OrderData = {
   id: string;
@@ -43,8 +43,7 @@ type OrderData = {
 const STATUS_LABELS: Record<OrderStatus, string> = {
   new: "Нова заявка",
   assigned: "Назначен шофьор",
-  on_route: "В пътя",
-  arrived: "Пристигнал",
+  in_progress: "В процес",
   completed: "Завършена",
   cancelled: "Отменена"
 };
@@ -52,8 +51,7 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string; border: string }> = {
   new: { bg: "#fef3c7", text: "#b45309", border: "#fcd34d" },
   assigned: { bg: "#dbeafe", text: "#1e40af", border: "#93c5fd" },
-  on_route: { bg: "#e9d5ff", text: "#6b21a8", border: "#d8b4fe" },
-  arrived: { bg: "#dcfce7", text: "#166534", border: "#86efac" },
+  in_progress: { bg: "#e9d5ff", text: "#6b21a8", border: "#d8b4fe" },
   completed: { bg: "#ccfbf1", text: "#134e4a", border: "#99f6e4" },
   cancelled: { bg: "#fee2e2", text: "#991b1b", border: "#fca5a5" }
 };
@@ -140,7 +138,7 @@ export default function TrackingPage() {
   }
 
   // Status progression
-  const statusOrder: OrderStatus[] = ["new", "assigned", "on_route", "arrived", "completed"];
+  const statusOrder: OrderStatus[] = ["new", "assigned", "in_progress", "completed"];
   const currentIndex = statusOrder.indexOf(order.status);
   const isCompleted = order.status === "completed";
   const isCancelled = order.status === "cancelled";
@@ -213,8 +211,7 @@ export default function TrackingPage() {
         <div style={{ display: "flex", gap: 4, fontSize: 12, color: "#6b7280", justifyContent: "space-between" }}>
           <span>Нова</span>
           <span>Назначена</span>
-          <span>В пътя</span>
-          <span>Пристигна</span>
+          <span>В процес</span>
           <span>Завършена</span>
         </div>
       </div>

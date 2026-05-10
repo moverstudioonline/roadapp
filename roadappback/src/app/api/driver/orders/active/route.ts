@@ -27,7 +27,7 @@ export async function GET() {
     .from("orders")
     .select("*")
     .eq("driver_id", driver.id)
-    .in("status", ["assigned", "on_route", "arrived"]) 
+    .in("status", ["assigned", "in_progress"]) 
     .order("created_at", { ascending: false })
     .limit(1)
     .single();

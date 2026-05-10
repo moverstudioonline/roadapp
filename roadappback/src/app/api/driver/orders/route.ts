@@ -28,7 +28,7 @@ export async function GET() {
     `
     )
     .eq("driver_id", auth.data.user.id)
-    .in("status", ["assigned", "on_route", "arrived"])
+    .in("status", ["assigned", "in_progress"])
     .order("created_at", { ascending: false });
 
   if (error) {

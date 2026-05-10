@@ -48,10 +48,10 @@ export async function POST(
     );
   }
 
-  // Update order status to on_route
+  // Update order status to in_progress
   const { data: updated, error } = await supabase
     .from("orders")
-    .update({ status: "on_route" })
+    .update({ status: "in_progress" })
     .eq("id", orderId)
     .select("*")
     .single();

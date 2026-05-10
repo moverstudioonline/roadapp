@@ -143,7 +143,7 @@ export default function CustomerRequestPage() {
       const res = await fetch(`/api/orders?id=${id}`);
       const data = await res.json();
       
-      if (data.status === "assigned" || data.status === "on_route" || data.driver_id) {
+      if (data.status === "assigned" || data.status === "in_progress" || data.driver_id) {
         if (data.driver) {
           setDriverInfo({
             full_name: data.driver.full_name,

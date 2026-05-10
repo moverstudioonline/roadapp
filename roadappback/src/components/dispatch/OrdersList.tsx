@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 export type Order = {
   id: string;
-  status: "new" | "assigned" | "accepted" | "in_progress" | "active" | "on_route" | "arrived" | "completed" | "cancelled";
+  status: "new" | "assigned" | "in_progress" | "completed" | "cancelled";
   pickup_address: string;
   pickup_lat: number;
   pickup_lng: number;
@@ -54,11 +54,7 @@ export function OrdersList({
   const statusLabels: Record<string, string> = {
     new: "Нова",
     assigned: "Назначена",
-    accepted: "Приета",
     in_progress: "В процес",
-    active: "Активна",
-    on_route: "В път",
-    arrived: "На място",
     completed: "Завършена",
     cancelled: "Отказана",
   };

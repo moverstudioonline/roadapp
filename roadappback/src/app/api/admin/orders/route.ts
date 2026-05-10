@@ -174,7 +174,7 @@ export async function PATCH(request: Request) {
           if (driver.current_lat == null || driver.current_lng == null) return false;
 
           if (orderWeightKg != null && driver.max_load_capacity != null) {
-            return Number(driver.max_load_capacity) >= orderWeightKg;
+              return Number(driver.max_load_capacity) * 1000 >= orderWeightKg;
           }
 
           return true;

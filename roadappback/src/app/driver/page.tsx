@@ -166,21 +166,11 @@ export default function DriverDashboardPage() {
               <div className="mt-4 flex gap-3">
                 {activeOrder.status === "assigned" && (
                   <button
-                    onClick={() => updateOrderStatus("on_route")}
+                    onClick={() => updateOrderStatus("in_progress")}
                     disabled={actionLoading}
                     className="flex-1 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     В движение
-                  </button>
-                )}
-
-                {activeOrder.status === "on_route" && (
-                  <button
-                    onClick={() => updateOrderStatus("arrived")}
-                    disabled={actionLoading}
-                    className="flex-1 rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
-                  >
-                    Пристигнах
                   </button>
                 )}
 

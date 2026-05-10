@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
-  assigned: ["on_route", "arrived"],
-  on_route: ["arrived"],
-  arrived: ["completed"],
+  assigned: ["in_progress"],
+  in_progress: ["completed"],
 };
 
 export async function POST(

@@ -110,11 +110,11 @@ export async function POST(req: Request) {
         // If driver is online, fetch their active orders separately (no join)
         let activeOrders: Array<{ id: string; status: string }> = [];
         if (driverCheck && driverCheck.status === 'online') {
-          const { data: driverOrders } = await supabase
+            const { data: driverOrders } = await supabase
             .from('orders')
             .select('id, status')
             .eq('driver_id', selected.driverId)
-            .in('status', ['assigned', 'on_route']);
+            .in('status', ['assigned', 'in_progress']);
           activeOrders = driverOrders || [];
         }
 

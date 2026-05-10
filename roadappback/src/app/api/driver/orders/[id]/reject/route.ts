@@ -40,7 +40,7 @@ export async function POST(
     );
   }
 
-  if (!["assigned", "on_route"].includes(order.status)) {
+  if (!["assigned", "in_progress"].includes(order.status)) {
     return NextResponse.json(
       { error: `Order is ${order.status}, cannot reject` },
       { status: 400 }
