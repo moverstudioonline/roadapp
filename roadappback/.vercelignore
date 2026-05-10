@@ -1,0 +1,16 @@
+# Ignore Flutter directory
+../flutter/
+
+# Ignore other unnecessary files
+.git/
+.gitignore
+README.md
+CHANGELOG.md
+LICENSE
+.env.example
+docs/
+tests/
+.github/
+
+# Ignore node_modules at root level if any
+node_modules/
