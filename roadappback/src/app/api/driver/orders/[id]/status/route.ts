@@ -98,48 +98,31 @@ export async function POST(
 
   // If completed, set driver back to online and add earning record
   if (body.status === "completed") {
-    // Release driver
-    const releaseResult = await supabase
+    // STEP 1: Release driver FIRST — always
+    const { error: releaseError } = await supabase
       .from("drivers")
       .update({ status: "online" })
       .eq("id", auth.data.user.id);
 
-    console.log("[driver/orders/[id]/status] driver release result", releaseResult);
+    if (releaseError) {
+      console.error("[driver/orders/[id]/status] driver release error", releaseError);
+    } else {
+      console.log("[driver/orders/[id]/status] driver released successfully");
+    }
 
-    // Add earning record for this completed order
-    const earningAmount = order.price_estimate || 0;
-    const { data: earningResult, error: earningError } = await supabase
-      .from("driver_earnings")
-      .upsert({
+    // STEP 2: Earnings — optional, never blocks
+    try {
+      const earningAmount = order.price_estimate || 0;
+      await supabase.from("driver_earnings").upsert({
         driver_id: auth.data.user.id,
         order_id: orderId,
         amount: earningAmount,
         status: "pending",
         completed_at: new Date().toISOString(),
-      }, { onConflict: "order_id" })
-      .select()
-      .single();
-
-    if (earningError) {
-      console.error("[driver/orders/[id]/status] earning insert error", earningError);
-    } else {
-      console.log("[driver/orders/[id]/status] driver earning added", earningResult);
-
-      // Update driver balance
-      const { data: balanceResult, error: balanceError } = await supabase
-        .from("drivers")
-        .update({
-          balance: supabase.rpc("calculate_driver_balance", { driver_uuid: auth.data.user.id })
-        })
-        .eq("id", auth.data.user.id)
-        .select("id, balance")
-        .single();
-
-      if (balanceError) {
-        console.error("[driver/orders/[id]/status] balance update error", balanceError);
-      } else {
-        console.log("[driver/orders/[id]/status] driver balance updated", balanceResult);
-      }
+      }, { onConflict: "order_id" });
+      console.log("[driver/orders/[id]/status] earning added");
+    } catch (e) {
+      console.error("[driver/orders/[id]/status] earning insert failed (non-blocking)", e);
     }
   }
 

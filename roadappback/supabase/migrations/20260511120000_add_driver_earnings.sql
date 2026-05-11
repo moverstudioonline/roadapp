@@ -2,11 +2,20 @@
 
 -- Ensure current_role() function exists (in case v1_core wasn't run)
 CREATE OR REPLACE FUNCTION public.current_role()
-RETURNS text
+RETURNS text[]
 LANGUAGE sql
 STABLE
 AS $$
   SELECT role FROM public.profiles WHERE id = auth.uid();
+$$;
+
+-- Helper function to check if user has specific role
+CREATE OR REPLACE FUNCTION public.has_role(role_name text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT role_name = ANY(role) FROM public.profiles WHERE id = auth.uid();
 $$;
 
 -- Table to store driver earnings and order history
