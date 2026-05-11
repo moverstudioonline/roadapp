@@ -147,6 +147,12 @@ lib/
 
 ## Setup
 
+### Local toolchain
+
+- Install Flutter and Android SDK on the machine; do not commit `android-sdk/` or a bundled JDK into the repo.
+- After cloning, run `flutter pub get` from `avante/`.
+- On first Android build, Flutter writes `android/local.properties` with `flutter.sdk` and `sdk.dir` paths for that machine only.
+
 ### 1. Configure Supabase
 
 Update `lib/services/supabase_service.dart`:

@@ -1,12 +1,23 @@
 # Accidental Flutter SDK checkout at repo root
 /flutter/
 
+# Local machine toolchains (install separately)
+/android-sdk/
+/jdk*/
+
+# Editor settings
+/.vscode/
+/avante/.vscode/
+
 # Flutter mobile app build artifacts
 /avante/.dart_tool/
 /avante/build/
 /avante/.flutter-plugins-dependencies
 /avante/.qodo/
 /avante/android/local.properties
+/avante/android/build/
+/avante/android/.gradle/
+**/*.iml
 /avante/ios/Flutter/ephemeral/
 /avante/ios/Flutter/Generated.xcconfig
 /avante/ios/Flutter/flutter_export_environment.sh
