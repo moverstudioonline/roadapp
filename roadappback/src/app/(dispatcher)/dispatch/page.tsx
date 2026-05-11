@@ -315,42 +315,6 @@ export default function DispatcherDashboard() {
     }
   };
 
-  // Handle mark order as in progress
-  const handleStartOrder = async (order: Order) => {
-    if (!order.driver_id) {
-      alert("Поръчката трябва да е зачислена към шофьор");
-      return;
-    }
-
-    try {
-      console.log("[dispatcher] start clicked", { orderId: order.id });
-
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: order.id,
-          status: "in_progress",
-        }),
-      });
-
-      const responseBody = await res.json().catch(() => null);
-      console.log("[dispatcher] start response", {
-        ok: res.ok,
-        status: res.status,
-        body: responseBody,
-      });
-
-      if (res.ok) {
-        await fetchOrders();
-      } else {
-        alert(responseBody?.error || "Неуспешно стартиране на поръчката");
-      }
-    } catch (err) {
-      console.error("Failed to start order:", err);
-    }
-  };
-
   // Handle complete order
   const handleCompleteOrder = async (orderId: string) => {
     if (!confirm("Сигурни ли сте, че искате да завършите поръчката?")) return;
@@ -611,15 +575,9 @@ export default function DispatcherDashboard() {
                         )}
                       </div>
 
+                      {/* Три ясни бутона за всяка поръчка с шофьор */}
                       {order.driver_id ? (
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <button
-                            onClick={() => handleStartOrder(order)}
-                            disabled={order.status === "in_progress"}
-                            className="rounded-lg bg-amber-500 px-2 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300"
-                          >
-                            Изпълнява се
-                          </button>
+                        <div className="grid grid-cols-3 gap-2">
                           <button
                             onClick={() => handleCancelOrder(order.id)}
                             disabled={cancellingOrderId === order.id}
@@ -643,7 +601,8 @@ export default function DispatcherDashboard() {
                           </button>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        /* За поръчки без шофьор - само Анулиране и Завършена (без Прехвърляне) */
+                        <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => handleCancelOrder(order.id)}
                             disabled={cancellingOrderId === order.id}

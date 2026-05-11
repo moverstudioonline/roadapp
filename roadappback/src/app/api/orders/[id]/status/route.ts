@@ -23,7 +23,7 @@ export async function PATCH(
 
   const { data: order, error: fetchError } = await supabase
     .from("orders")
-    .select("*")
+    .select("id, status, driver_id, price_estimate")
     .eq("id", orderId)
     .single();
 
@@ -61,6 +61,7 @@ export async function PATCH(
   console.log("ORDER UPDATED", updated);
 
   if (body.status === "completed" && order.driver_id) {
+    // Release driver
     const { data: releaseResult, error: releaseError } = await supabase
       .from("drivers")
       .update({ status: "online" })
@@ -74,6 +75,42 @@ export async function PATCH(
     }
 
     console.log("DRIVER UPDATED", releaseResult);
+
+    // Add earning record for completed order
+    const earningAmount = order.price_estimate || 0;
+    const { data: earningResult, error: earningError } = await supabase
+      .from("driver_earnings")
+      .upsert({
+        driver_id: order.driver_id,
+        order_id: order.id,
+        amount: earningAmount,
+        status: "pending",
+        completed_at: new Date().toISOString(),
+      }, { onConflict: "order_id" })
+      .select()
+      .single();
+
+    if (earningError) {
+      console.error("[orders/[id]/status] earning insert error", earningError);
+    } else {
+      console.log("DRIVER EARNING ADDED", earningResult);
+
+      // Update driver balance
+      const { data: balanceResult, error: balanceError } = await supabase
+        .from("drivers")
+        .update({
+          balance: supabase.rpc("calculate_driver_balance", { driver_uuid: order.driver_id })
+        })
+        .eq("id", order.driver_id)
+        .select("id, balance")
+        .single();
+
+      if (balanceError) {
+        console.error("[orders/[id]/status] balance update error", balanceError);
+      } else {
+        console.log("DRIVER BALANCE UPDATED", balanceResult);
+      }
+    }
   }
 
   const { data: finalOrderState, error: finalOrderStateError } = await supabase

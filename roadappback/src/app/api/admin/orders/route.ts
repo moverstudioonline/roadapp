@@ -109,7 +109,7 @@ export async function PATCH(request: Request) {
     // Вземи текущата поръчка
     const { data: existingOrder } = await supabase
       .from("orders")
-      .select("driver_id, status, pickup_lat, pickup_lng, vehicle_weight_kg, vehicle_weight_tons")
+      .select("id, driver_id, status, pickup_lat, pickup_lng, vehicle_weight_kg, vehicle_weight_tons, price_estimate, completed_at")
       .eq("id", orderId)
       .single();
 
@@ -336,6 +336,47 @@ export async function PATCH(request: Request) {
       }
 
       console.log("DRIVER UPDATED", releaseResult);
+
+      // При завършена поръчка — добави запис в driver_earnings и ъпдейтни баланса
+      if (status === "completed") {
+        const earningAmount = existingOrder.price_estimate || 0;
+
+        // Insert earning record
+        const { data: earningResult, error: earningError } = await supabase
+          .from("driver_earnings")
+          .upsert({
+            driver_id: existingOrder.driver_id,
+            order_id: existingOrder.id,
+            amount: earningAmount,
+            status: "pending",
+            completed_at: new Date().toISOString(),
+          }, { onConflict: "order_id" })
+          .select()
+          .single();
+
+        if (earningError) {
+          console.error("[admin/orders] driver earning insert error", earningError);
+          // Don't fail the order completion if earning insert fails
+        } else {
+          console.log("DRIVER EARNING ADDED", earningResult);
+
+          // Update driver balance
+          const { data: balanceResult, error: balanceError } = await supabase
+            .from("drivers")
+            .update({
+              balance: supabase.rpc("calculate_driver_balance", { driver_uuid: existingOrder.driver_id })
+            })
+            .eq("id", existingOrder.driver_id)
+            .select("id, balance")
+            .single();
+
+          if (balanceError) {
+            console.error("[admin/orders] driver balance update error", balanceError);
+          } else {
+            console.log("DRIVER BALANCE UPDATED", balanceResult);
+          }
+        }
+      }
     }
 
     // При смяна на шофьор — стария става online, новия busy

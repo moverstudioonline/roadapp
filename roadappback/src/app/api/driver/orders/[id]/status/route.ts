@@ -39,7 +39,7 @@ export async function POST(
 
   const { data: order } = await supabase
     .from("orders")
-    .select("status, driver_id")
+    .select("id, status, driver_id, price_estimate")
     .eq("id", orderId)
     .single();
 
@@ -66,10 +66,16 @@ export async function POST(
     );
   }
 
+  // Prepare update data
+  const updateData: { status: string; completed_at?: string } = { status: body.status };
+  if (body.status === "completed") {
+    updateData.completed_at = new Date().toISOString();
+  }
+
   // Update order status
   const { data: updated, error } = await supabase
     .from("orders")
-    .update({ status: body.status })
+    .update(updateData)
     .eq("id", orderId)
     .select("*")
     .single();
@@ -90,14 +96,51 @@ export async function POST(
     created_by: auth.data.user.id,
   });
 
-  // If completed, set driver back to online
+  // If completed, set driver back to online and add earning record
   if (body.status === "completed") {
+    // Release driver
     const releaseResult = await supabase
       .from("drivers")
       .update({ status: "online" })
       .eq("id", auth.data.user.id);
 
     console.log("[driver/orders/[id]/status] driver release result", releaseResult);
+
+    // Add earning record for this completed order
+    const earningAmount = order.price_estimate || 0;
+    const { data: earningResult, error: earningError } = await supabase
+      .from("driver_earnings")
+      .upsert({
+        driver_id: auth.data.user.id,
+        order_id: orderId,
+        amount: earningAmount,
+        status: "pending",
+        completed_at: new Date().toISOString(),
+      }, { onConflict: "order_id" })
+      .select()
+      .single();
+
+    if (earningError) {
+      console.error("[driver/orders/[id]/status] earning insert error", earningError);
+    } else {
+      console.log("[driver/orders/[id]/status] driver earning added", earningResult);
+
+      // Update driver balance
+      const { data: balanceResult, error: balanceError } = await supabase
+        .from("drivers")
+        .update({
+          balance: supabase.rpc("calculate_driver_balance", { driver_uuid: auth.data.user.id })
+        })
+        .eq("id", auth.data.user.id)
+        .select("id, balance")
+        .single();
+
+      if (balanceError) {
+        console.error("[driver/orders/[id]/status] balance update error", balanceError);
+      } else {
+        console.log("[driver/orders/[id]/status] driver balance updated", balanceResult);
+      }
+    }
   }
 
   return NextResponse.json({ ok: true, order: updated });
