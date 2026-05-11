@@ -63,7 +63,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { data: customerProfile, error: profileError } = await supabase
+    let { data: customerProfile, error: profileError } = await supabase
       .from("profiles")
       .select("id")
       .eq("id", auth.data.user.id)
@@ -74,10 +74,31 @@ export async function POST(req: Request) {
     }
 
     if (!customerProfile) {
-      return NextResponse.json(
-        { error: "Customer profile is missing. Please sign in again." },
-        { status: 400 }
-      );
+      const orderPhone = phone?.trim();
+      if (!orderPhone || orderPhone.length < 6) {
+        return NextResponse.json(
+          { error: "Phone is required to create a customer profile" },
+          { status: 400 }
+        );
+      }
+
+      const { error: createProfileError } = await supabaseAdmin
+        .from("profiles")
+        .upsert(
+          {
+            id: auth.data.user.id,
+            role: "customer",
+            phone: orderPhone,
+            full_name: null,
+          },
+          { onConflict: "id" }
+        );
+
+      if (createProfileError) {
+        return NextResponse.json({ error: createProfileError.message }, { status: 400 });
+      }
+
+      customerProfile = { id: auth.data.user.id };
     }
 
     // Create order
