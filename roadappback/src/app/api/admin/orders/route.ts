@@ -360,12 +360,17 @@ export async function PATCH(request: Request) {
         } else {
           console.log("DRIVER EARNING ADDED", earningResult);
 
-          // Update driver balance
+          // Update driver balance by summing driver_earnings
+          const { data: totalEarnings } = await supabase
+            .from("driver_earnings")
+            .select("amount")
+            .eq("driver_id", existingOrder.driver_id);
+
+          const balance = (totalEarnings || []).reduce((sum: number, e: { amount: number }) => sum + (e.amount || 0), 0);
+
           const { data: balanceResult, error: balanceError } = await supabase
             .from("drivers")
-            .update({
-              balance: supabase.rpc("calculate_driver_balance", { driver_uuid: existingOrder.driver_id })
-            })
+            .update({ balance })
             .eq("id", existingOrder.driver_id)
             .select("id, balance")
             .single();
