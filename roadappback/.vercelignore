@@ -1,5 +1,5 @@
-# Ignore Flutter directory
-../flutter/
+# Ignore mobile app directory
+../avante/
 
 # Ignore other unnecessary files
 .git/

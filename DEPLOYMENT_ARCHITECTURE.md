@@ -14,11 +14,11 @@ This project uses a **separate deployment strategy** for web and mobile applicat
 
 **Vercel Configuration**:
 - Automatically deploys from `roadappback/` directory
-- `.vercelignore` excludes Flutter files
+- `.vercelignore` excludes mobile app files
 - `vercel.json` specifies Next.js framework
 
 ### 📱 Mobile App (Flutter)
-- **Location**: `/flutter/`
+- **Location**: `/avante/`
 - **Build Targets**:
   - **Android**: APK/AAB builds
   - **Web**: Separate Flutter web deployment (if needed)
@@ -50,7 +50,7 @@ npm run build
 ### Mobile (Manual/CI/CD)
 ```bash
 # Build Flutter APK
-cd flutter
+cd avante
 flutter pub get
 flutter build apk --release
 
@@ -70,7 +70,7 @@ When setting up Vercel:
 
 Consider creating separate GitHub Actions workflows:
 - `web-deploy.yml` - Triggers on changes to `/roadappback/`
-- `mobile-build.yml` - Triggers on changes to `/flutter/`
+- `mobile-build.yml` - Triggers on changes to `/avante/`
 
 This ensures clean separation and prevents deployment conflicts.
 
@@ -80,7 +80,7 @@ This ensures clean separation and prevents deployment conflicts.
 - **Solution**: Check that Root Directory is set to `roadappback/` in Vercel project settings
 
 **Issue**: Next.js build is including Flutter files
-- **Solution**: Verify `.vercelignore` file exists and contains `../flutter/`
+- **Solution**: Verify `.vercelignore` file exists and contains `../avante/`
 
 **Issue**: Changes to Flutter don't trigger web deploy
 - **Solution**: This is expected behavior. Web deploys only when files in `/roadappback/` change.

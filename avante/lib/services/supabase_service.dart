@@ -1,0 +1,523 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/driver.dart';
+import '../models/order.dart';
+import '../models/enums.dart';
+
+class SupabaseService {
+  static final SupabaseService _instance = SupabaseService._internal();
+  factory SupabaseService() => _instance;
+  SupabaseService._internal();
+
+  final String _baseUrl = 'https://nljvzkgxxkmkcnwsjwuq.supabase.co';
+  final String _anonKey = 'sb_publishable_LwOSiriGNo3CU78jmjAfgg_iT0l8R7x';
+
+  String? _accessToken;
+  String? _refreshToken;
+
+  final _storage = const FlutterSecureStorage();
+  final http.Client _client = http.Client();
+
+  // Mock mode for development without Supabase
+  bool _mockMode = false;
+  bool get mockMode => _mockMode;
+
+  // Token management
+  Future<bool> loadTokens() async {
+    if (_mockMode) return false;
+
+    _accessToken = await _storage.read(key: 'access_token');
+    _refreshToken = await _storage.read(key: 'refresh_token');
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> setTokens(String accessToken, String refreshToken) async {
+    _accessToken = accessToken;
+    _refreshToken = refreshToken;
+    await _storage.write(key: 'access_token', value: accessToken);
+    await _storage.write(key: 'refresh_token', value: refreshToken);
+  }
+
+  Future<void> clearTokens() async {
+    _accessToken = null;
+    _refreshToken = null;
+    await _storage.delete(key: 'access_token');
+    await _storage.delete(key: 'refresh_token');
+    await _storage.delete(key: 'biometric_enabled');
+  }
+
+  Map<String, String> get _headers => {
+        'apikey': _anonKey,
+        'Authorization': 'Bearer ${_accessToken ?? _anonKey}',
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation',
+      };
+
+  // ==================== AUTH ====================
+
+  Future<Map<String, dynamic>?> login(String email, String password) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(seconds: 1));
+      final mockResponse = {
+        'access_token': 'mock_access_token_${DateTime.now().millisecondsSinceEpoch}',
+        'refresh_token': 'mock_refresh_token',
+        'user': {
+          'id': '550e8400-e29b-41d4-a716-446655440001',
+          'email': email,
+        },
+      };
+      await setTokens(mockResponse['access_token'] as String,
+          mockResponse['refresh_token'] as String);
+      return mockResponse;
+    }
+
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/auth/v1/token?grant_type=password'),
+        headers: {'apikey': _anonKey, 'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'password': password}),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        await setTokens(data['access_token'], data['refresh_token']);
+        return data;
+      } else {
+        throw Exception('Login failed: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Login error: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>?> refreshAuthToken() async {
+    if (_mockMode) return null;
+
+    final refreshToken = await _storage.read(key: 'refresh_token');
+    if (refreshToken == null) return null;
+
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/auth/v1/token?grant_type=refresh_token'),
+        headers: {'apikey': _anonKey, 'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refreshToken}),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        await setTokens(data['access_token'], data['refresh_token']);
+        return data;
+      }
+    } catch (e) {
+      // Silently fail, caller will handle
+    }
+    return null;
+  }
+
+  Future<void> logout() async {
+    await clearTokens();
+  }
+
+  // ==================== DRIVERS ====================
+
+  Future<Driver?> getDriverProfile(String userId) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      return _getMockDriver();
+    }
+
+    try {
+      final response = await _client.get(
+        Uri.parse('$_baseUrl/rest/v1/drivers?user_id=eq.$userId&select=*'),
+        headers: _headers,
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        if (data.isNotEmpty) {
+          return Driver.fromJson(data[0]);
+        }
+      }
+    } catch (e) {
+      // Return cached driver if available
+      return _getCachedDriver();
+    }
+    return null;
+  }
+
+  Future<void> updateDriverStatus(String driverId, DriverStatus status) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    try {
+      await _client.patch(
+        Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
+        headers: _headers,
+        body: jsonEncode({
+          'status': status.name,
+          'updated_at': DateTime.now().toIso8601String(),
+        }),
+      );
+    } catch (e) {
+      // Queue for sync when online
+      await _queuePendingAction({
+        'type': 'update_driver_status',
+        'driver_id': driverId,
+        'status': status.name,
+      });
+    }
+  }
+
+  Future<void> updateDriverLocation(
+      String driverId, double lat, double lng) async {
+    if (_mockMode) return;
+
+    try {
+      await _client.patch(
+        Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
+        headers: _headers,
+        body: jsonEncode({
+          'lat': lat,
+          'lng': lng,
+          'updated_at': DateTime.now().toIso8601String(),
+        }),
+      );
+    } catch (e) {
+      // Silently fail for location updates
+    }
+  }
+
+  // ==================== ORDERS ====================
+
+  Future<List<Order>> getActiveOrders(String driverId) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      return _getMockOrders();
+    }
+
+    try {
+      final response = await _client.get(
+        Uri.parse(
+            '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=in.(assigned,on_route,arrived)&order=created_at.desc'),
+        headers: _headers,
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final orders = data.map((j) => Order.fromJson(j)).toList();
+        await _cacheOrders(orders);
+        return orders;
+      }
+    } catch (e) {
+      // Return cached orders if offline
+      return _getCachedOrders();
+    }
+    return _getCachedOrders();
+  }
+
+  Future<List<Order>> getCompletedOrders(String driverId, DateTime since) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return _getMockOrders()
+          .where((o) => o.status == OrderStatus.completed)
+          .toList();
+    }
+
+    try {
+      final sinceStr = since.toIso8601String();
+      final response = await _client.get(
+        Uri.parse(
+            '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=eq.completed&completed_at=gte.$sinceStr&select=*&order=completed_at.desc'),
+        headers: _headers,
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.map((j) => Order.fromJson(j)).toList();
+      }
+    } catch (e) {
+      // Return empty list on error
+    }
+    return [];
+  }
+
+  Future<void> updateOrderStatus(String orderId, OrderStatus status) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    try {
+      await _client.patch(
+        Uri.parse('$_baseUrl/rest/v1/orders?id=eq.$orderId'),
+        headers: _headers,
+        body: jsonEncode({'status': status.name}),
+      );
+    } catch (e) {
+      await _queuePendingAction({
+        'type': 'update_order_status',
+        'order_id': orderId,
+        'status': status.name,
+      });
+    }
+  }
+
+  Future<void> completeOrder(String orderId, String photoUrl) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    try {
+      await _client.patch(
+        Uri.parse('$_baseUrl/rest/v1/orders?id=eq.$orderId'),
+        headers: _headers,
+        body: jsonEncode({
+          'status': 'completed',
+          'completed_at': DateTime.now().toIso8601String(),
+          'photo_url': photoUrl,
+        }),
+      );
+    } catch (e) {
+      await _queuePendingAction({
+        'type': 'complete_order',
+        'order_id': orderId,
+        'photo_url': photoUrl,
+      });
+    }
+  }
+
+  Future<void> cancelOrder(String orderId, String reason) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    try {
+      await _client.patch(
+        Uri.parse('$_baseUrl/rest/v1/orders?id=eq.$orderId'),
+        headers: _headers,
+        body: jsonEncode({
+          'status': 'cancelled',
+          'cancel_reason': reason,
+        }),
+      );
+    } catch (e) {
+      await _queuePendingAction({
+        'type': 'cancel_order',
+        'order_id': orderId,
+        'reason': reason,
+      });
+    }
+  }
+
+  // ==================== STORAGE ====================
+
+  Future<String> uploadPhoto(String fileName, Uint8List imageBytes) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(seconds: 2));
+      return 'https://mock-storage.example.com/orders-photos/$fileName';
+    }
+
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/storage/v1/object/orders-photos/$fileName'),
+        headers: {
+          'apikey': _anonKey,
+          'Authorization': 'Bearer $_accessToken',
+          'Content-Type': 'image/jpeg',
+        },
+        body: imageBytes,
+      );
+
+      if (response.statusCode == 200) {
+        return '$_baseUrl/storage/v1/object/public/orders-photos/$fileName';
+      } else {
+        throw Exception('Upload failed: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Upload error: $e');
+    }
+  }
+
+  // ==================== OFFLINE CACHE ====================
+
+  Future<void> _cacheOrders(List<Order> orders) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = orders.map((o) => o.toJson()).toList();
+    await prefs.setString('cached_orders', jsonEncode(jsonList));
+  }
+
+  Future<List<Order>> _getCachedOrders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonStr = prefs.getString('cached_orders');
+    if (jsonStr == null || jsonStr.isEmpty) return [];
+    try {
+      final jsonList = jsonDecode(jsonStr) as List<dynamic>;
+      return jsonList.map((j) => Order.fromJson(j)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Driver?> _getCachedDriver() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonStr = prefs.getString('cached_driver');
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      return Driver.fromJson(jsonDecode(jsonStr));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> cacheDriver(Driver driver) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cached_driver', jsonEncode(driver.toJson()));
+  }
+
+  Future<void> _queuePendingAction(Map<String, dynamic> action) async {
+    final prefs = await SharedPreferences.getInstance();
+    final queue = prefs.getStringList('pending_actions') ?? [];
+    queue.add(jsonEncode(action));
+    await prefs.setStringList('pending_actions', queue);
+  }
+
+  Future<void> syncPendingActions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final queue = prefs.getStringList('pending_actions') ?? [];
+    if (queue.isEmpty) return;
+
+    for (final actionJson in queue) {
+      try {
+        final action = jsonDecode(actionJson) as Map<String, dynamic>;
+        final type = action['type'] as String;
+
+        switch (type) {
+          case 'update_driver_status':
+            await updateDriverStatus(
+              action['driver_id'],
+              _parseDriverStatus(action['status']),
+            );
+            break;
+          case 'update_order_status':
+            await updateOrderStatus(
+              action['order_id'],
+              _parseOrderStatus(action['status']),
+            );
+            break;
+          case 'complete_order':
+            await completeOrder(
+              action['order_id'],
+              action['photo_url'],
+            );
+            break;
+          case 'cancel_order':
+            await cancelOrder(
+              action['order_id'],
+              action['reason'],
+            );
+            break;
+        }
+      } catch (_) {
+        // Skip failed actions, they'll be retried next time
+      }
+    }
+
+    await prefs.remove('pending_actions');
+  }
+
+  // ==================== MOCK DATA ====================
+
+  Driver _getMockDriver() {
+    return Driver(
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      userId: '550e8400-e29b-41d4-a716-446655440001',
+      fullName: 'Георги Димитров',
+      phoneNumber: '+359888987654',
+      status: DriverStatus.available,
+      lat: 42.6977,
+      lng: 23.3219,
+      rating: 4.8,
+      createdAt: DateTime(2024, 1, 1),
+      updatedAt: DateTime(2024, 1, 15, 10, 30),
+    );
+  }
+
+  List<Order> _getMockOrders() {
+    return [
+      Order(
+        id: 'ord-001',
+        driverId: '550e8400-e29b-41d4-a716-446655440000',
+        status: OrderStatus.assigned,
+        pickupAddress: 'бул. Витоша 42, София',
+        pickupLat: 42.6883,
+        pickupLng: 23.3197,
+        clientPhone: '+359888123456',
+        vehicleWeightKg: 1500,
+        notes: 'Колата не може да се движи, нужно е влекач',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      ),
+      Order(
+        id: 'ord-002',
+        driverId: '550e8400-e29b-41d4-a716-446655440000',
+        status: OrderStatus.onRoute,
+        pickupAddress: 'ж.к. Младост 1А, София',
+        pickupLat: 42.6500,
+        pickupLng: 23.3800,
+        clientPhone: '+359888789012',
+        vehicleWeightKg: 2000,
+        notes: 'Трябва влекач за джип',
+        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+      ),
+      Order(
+        id: 'ord-003',
+        driverId: '550e8400-e29b-41d4-a716-446655440000',
+        status: OrderStatus.arrived,
+        pickupAddress: 'ул. Граф Игнатиев 25, София',
+        pickupLat: 42.6900,
+        pickupLng: 23.3250,
+        clientPhone: '+359888345678',
+        vehicleWeightKg: 1200,
+        notes: 'Спукана гума, нужна помощ',
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+      ),
+    ];
+  }
+
+  DriverStatus _parseDriverStatus(String value) {
+    switch (value) {
+      case 'available':
+        return DriverStatus.available;
+      case 'busy':
+        return DriverStatus.busy;
+      default:
+        return DriverStatus.offline;
+    }
+  }
+
+  OrderStatus _parseOrderStatus(String value) {
+    switch (value) {
+      case 'on_route':
+        return OrderStatus.onRoute;
+      case 'arrived':
+        return OrderStatus.arrived;
+      case 'completed':
+        return OrderStatus.completed;
+      case 'cancelled':
+        return OrderStatus.cancelled;
+      default:
+        return OrderStatus.assigned;
+    }
+  }
+}
