@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from 'next/navigation';
+import { createClient } from "@/lib/supabase/client";
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   ssr: false,
@@ -33,7 +34,17 @@ export default function CustomerRequestPage() {
   const [status, setStatus] = useState<Status>("form");
   const [orderId, setOrderId] = useState<string | null>(null);
   const [driverInfo, setDriverInfo] = useState<DriverInfo | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [gpsStatus, setGpsStatus] = useState<"loading" | "granted" | "denied" | "unavailable">("loading");
+
+  useEffect(() => {
+    const supabase = createClient();
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        void supabase.auth.signInAnonymously();
+      }
+    });
+  }, []);
 
   // Auto-detect location on page load
   useEffect(() => {
@@ -78,6 +89,7 @@ export default function CustomerRequestPage() {
     }
 
     setStatus("submitting");
+    setSubmitError(null);
 
     try {
       // 1. Upload photo if present
@@ -114,7 +126,8 @@ export default function CustomerRequestPage() {
       });
 
       if (!orderRes.ok) {
-        throw new Error("Failed to create order");
+        const errorData = (await orderRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(errorData?.error || "Неуспешно създаване на заявката");
       }
 
       const orderData = await orderRes.json();
@@ -129,6 +142,7 @@ export default function CustomerRequestPage() {
       pollForDriver(newOrderId);
     } catch (err) {
       console.error(err);
+      setSubmitError(err instanceof Error ? err.message : "Неуспешно създаване на заявката");
       setStatus("failed");
     }
   };
@@ -216,10 +230,17 @@ export default function CustomerRequestPage() {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <div className="text-5xl">❌</div>
-        <h2 className="text-2xl font-bold">Не намерихме свободен шофьор</h2>
-        <p className="text-gray-600">Моля, опитайте отново след няколко минути или се обадете на диспечер.</p>
+        <h2 className="text-2xl font-bold">
+          {submitError ? "Заявката не беше изпратена" : "Не намерихме свободен шофьор"}
+        </h2>
+        <p className="text-gray-600">
+          {submitError ?? "Моля, опитайте отново след няколко минути или се обадете на диспечер."}
+        </p>
         <button 
-          onClick={() => setStatus("form")}
+          onClick={() => {
+            setSubmitError(null);
+            setStatus("form");
+          }}
           className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
         >
           Нова заявка

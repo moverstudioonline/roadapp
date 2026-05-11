@@ -4,17 +4,43 @@ type EnsureCustomerProfileResult =
   | { profileId: string }
   | { error: string; status: number };
 
+function normalizeCustomerPhone(phone: string): string {
+  const cleaned = phone.replace(/\s+/g, "").replace(/[^\d+]/g, "");
+  if (!cleaned) return "";
+  if (cleaned.startsWith("+")) return cleaned;
+  if (cleaned.startsWith("359")) return `+${cleaned}`;
+  if (cleaned.startsWith("0")) return `+359${cleaned.slice(1)}`;
+  return cleaned;
+}
+
+function getPhoneVariants(phone: string): string[] {
+  const trimmed = phone.trim();
+  const normalized = normalizeCustomerPhone(trimmed);
+  const variants = new Set<string>();
+
+  if (trimmed) variants.add(trimmed);
+  if (normalized) variants.add(normalized);
+  if (normalized.startsWith("+359")) {
+    variants.add(`0${normalized.slice(4)}`);
+    variants.add(normalized.slice(1));
+  }
+
+  return [...variants];
+}
+
 export async function ensureCustomerProfile(
   userId: string,
   phone: string
 ): Promise<EnsureCustomerProfileResult> {
-  const normalizedPhone = phone.trim();
-  if (normalizedPhone.length < 6) {
+  const phoneVariants = getPhoneVariants(phone);
+  if (phoneVariants.length === 0) {
     return {
       error: "Phone is required to create a customer profile",
       status: 400,
     };
   }
+
+  const normalizedPhone = normalizeCustomerPhone(phone) || phoneVariants[0];
 
   const { data: profileById, error: profileByIdError } = await supabaseAdmin
     .from("profiles")
@@ -33,7 +59,8 @@ export async function ensureCustomerProfile(
   const { data: profileByPhone, error: profileByPhoneError } = await supabaseAdmin
     .from("profiles")
     .select("id")
-    .eq("phone", normalizedPhone)
+    .in("phone", phoneVariants)
+    .limit(1)
     .maybeSingle();
 
   if (profileByPhoneError) {
@@ -44,7 +71,7 @@ export async function ensureCustomerProfile(
     if (profileByPhone.id !== userId) {
       return {
         error:
-          "This phone number is already linked to another account. Please sign in with that phone number.",
+          "Този телефон вече е свързан с друг акаунт. Моля, влезте с този телефон.",
         status: 409,
       };
     }
@@ -54,12 +81,15 @@ export async function ensureCustomerProfile(
 
   const { data: createdProfile, error: createProfileError } = await supabaseAdmin
     .from("profiles")
-    .insert({
-      id: userId,
-      role: "customer",
-      phone: normalizedPhone,
-      full_name: null,
-    })
+    .upsert(
+      {
+        id: userId,
+        role: "customer",
+        phone: normalizedPhone,
+        full_name: null,
+      },
+      { onConflict: "id" }
+    )
     .select("id")
     .single();
 
@@ -78,7 +108,8 @@ export async function ensureCustomerProfile(
       const { data: racedProfileByPhone } = await supabaseAdmin
         .from("profiles")
         .select("id")
-        .eq("phone", normalizedPhone)
+        .in("phone", phoneVariants)
+        .limit(1)
         .maybeSingle();
 
       if (racedProfileByPhone?.id === userId) {
@@ -88,7 +119,7 @@ export async function ensureCustomerProfile(
       if (racedProfileByPhone) {
         return {
           error:
-            "This phone number is already linked to another account. Please sign in with that phone number.",
+            "Този телефон вече е свързан с друг акаунт. Моля, влезте с този телефон.",
           status: 409,
         };
       }

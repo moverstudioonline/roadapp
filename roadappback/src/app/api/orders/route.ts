@@ -70,6 +70,7 @@ export async function POST(req: Request) {
     );
 
     if ("error" in profileResult) {
+      console.error("[orders] customer profile error", profileResult);
       return NextResponse.json(
         { error: profileResult.error },
         { status: profileResult.status }
