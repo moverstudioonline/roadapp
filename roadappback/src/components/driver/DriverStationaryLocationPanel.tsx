@@ -106,7 +106,7 @@ async function saveStationaryLocation(coords: Coordinates, presence: DriverPrese
       lat: coords.lat,
       lng: coords.lng,
       status: presence,
-      source: "desktop",
+      source: "web",
     }),
   });
 

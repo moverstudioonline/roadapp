@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   isDriverLiveTrackingAvailable,
-  normalizeDriverLocationSource,
+  normalizeDriverLocationClient,
 } from "@/lib/driver/location";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
@@ -59,9 +59,9 @@ export async function GET(
       return NextResponse.json({ error: driverError.message }, { status: 500 });
     }
 
-    const locationSource = normalizeDriverLocationSource(driver?.location_source);
+    const locationClient = normalizeDriverLocationClient(driver?.location_source);
     const trackingAvailable = isDriverLiveTrackingAvailable(
-      locationSource,
+      locationClient,
       driver?.current_lat,
       driver?.current_lng
     );
@@ -74,13 +74,13 @@ export async function GET(
       live: LIVE_STATUSES.has(order.status),
       tracking_available: trackingAvailable,
       tracking_unavailable_reason:
-        driver && locationSource === "desktop"
+        driver && locationClient === "web"
           ? "Проследяването не е налично при избрания шофьор."
           : null,
       driver: driver
         ? {
             ...driver,
-            location_source: locationSource,
+            location_source: locationClient,
           }
         : null,
     });

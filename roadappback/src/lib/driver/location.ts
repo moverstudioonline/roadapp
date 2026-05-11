@@ -1,36 +1,40 @@
-export type DriverLocationSource = "desktop" | "mobile";
+export type DriverLocationClient = "app" | "web";
 
-export function normalizeDriverLocationSource(
+export function normalizeDriverLocationClient(
   value: unknown
-): DriverLocationSource | null {
-  if (value === "desktop" || value === "mobile") {
-    return value;
+): DriverLocationClient | null {
+  if (value === "app" || value === "mobile") {
+    return "app";
+  }
+
+  if (value === "web" || value === "desktop") {
+    return "web";
   }
 
   return null;
 }
 
-export function inferDriverLocationSourceFromUserAgent(
+export function inferDriverLocationClientFromUserAgent(
   userAgent: string | null | undefined
-): DriverLocationSource | null {
+): DriverLocationClient | null {
   if (!userAgent) {
     return null;
   }
 
   const agent = userAgent.toLowerCase();
-  if (/android|iphone|ipad|ipod|mobile|flutter/i.test(agent)) {
-    return "mobile";
+  if (/okhttp|dart|flutter/i.test(agent)) {
+    return "app";
   }
 
-  if (/windows|macintosh|linux|cros/i.test(agent)) {
-    return "desktop";
+  if (/mozilla|chrome|safari|firefox|edg\//i.test(agent)) {
+    return "web";
   }
 
   return null;
 }
 
 export function isDriverLiveTrackingAvailable(
-  source: DriverLocationSource | null | undefined,
+  client: DriverLocationClient | null | undefined,
   lat: number | null | undefined,
   lng: number | null | undefined
 ) {
@@ -38,5 +42,5 @@ export function isDriverLiveTrackingAvailable(
     return false;
   }
 
-  return source !== "desktop";
+  return client === "app";
 }

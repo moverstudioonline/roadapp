@@ -45,7 +45,7 @@ type OrderData = {
     current_lng: number | null;
     last_seen_at?: string | null;
     status?: string | null;
-    location_source?: "desktop" | "mobile" | null;
+    location_source?: "app" | "web" | null;
   };
   live?: boolean;
   tracking_available?: boolean;

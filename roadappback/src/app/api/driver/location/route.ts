@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireLinkedDriver } from "@/lib/driver/access";
 import {
-  inferDriverLocationSourceFromUserAgent,
-  normalizeDriverLocationSource,
+  inferDriverLocationClientFromUserAgent,
+  normalizeDriverLocationClient,
 } from "@/lib/driver/location";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -52,8 +52,8 @@ export async function POST(request: Request) {
   }
 
   const source =
-    normalizeDriverLocationSource(body.source) ??
-    inferDriverLocationSourceFromUserAgent(request.headers.get("user-agent"));
+    normalizeDriverLocationClient(body.source) ??
+    inferDriverLocationClientFromUserAgent(request.headers.get("user-agent"));
 
   const updateData: Record<string, unknown> = {
     current_lat: lat,

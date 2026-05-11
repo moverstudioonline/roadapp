@@ -345,7 +345,7 @@ class SupabaseService {
     final body = <String, dynamic>{
       'lat': lat,
       'lng': lng,
-      'source': 'mobile',
+      'source': 'app',
     };
     if (status != null) {
       body['status'] = status.apiValue;
@@ -368,7 +368,7 @@ class SupabaseService {
           'current_lat': lat,
           'current_lng': lng,
           'last_seen_at': DateTime.now().toIso8601String(),
-          'location_source': 'mobile',
+          'location_source': 'app',
           if (status != null) 'status': status.apiValue,
         }),
       );
