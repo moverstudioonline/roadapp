@@ -16,6 +16,7 @@ class SupabaseService {
 
   final String _baseUrl = 'https://nljvzkgxxkmkcnwsjwuq.supabase.co';
   final String _anonKey = 'sb_publishable_LwOSiriGNo3CU78jmjAfgg_iT0l8R7x';
+  final String _appApiBaseUrl = 'https://bapp-pi.vercel.app';
 
   String? _accessToken;
   String? _refreshToken;
@@ -60,6 +61,39 @@ class SupabaseService {
         'Content-Type': 'application/json',
         'Prefer': 'return=representation',
       };
+
+  Map<String, String> get _appApiHeaders => {
+        'Content-Type': 'application/json',
+        if (_accessToken != null && _accessToken!.isNotEmpty)
+          'Authorization': 'Bearer $_accessToken',
+      };
+
+  Future<bool> _requestAppApi(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) async {
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      return false;
+    }
+
+    final uri = Uri.parse('$_appApiBaseUrl$path');
+    final encodedBody = body == null ? null : jsonEncode(body);
+    late final http.Response response;
+
+    switch (method) {
+      case 'PATCH':
+        response = await _client.patch(uri, headers: _appApiHeaders, body: encodedBody);
+        break;
+      case 'POST':
+        response = await _client.post(uri, headers: _appApiHeaders, body: encodedBody);
+        break;
+      default:
+        response = await _client.get(uri, headers: _appApiHeaders);
+    }
+
+    return response.statusCode >= 200 && response.statusCode < 300;
+  }
 
   // ==================== AUTH ====================
 
@@ -161,6 +195,15 @@ class SupabaseService {
       return;
     }
 
+    final updatedViaApi = await _requestAppApi(
+      '/api/driver/me',
+      method: 'PATCH',
+      body: {'status': status.apiValue},
+    );
+    if (updatedViaApi) {
+      return;
+    }
+
     try {
       await _client.patch(
         Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
@@ -253,9 +296,52 @@ class SupabaseService {
     return [];
   }
 
+  Future<void> acceptOrder(String orderId) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    final acceptedViaApi = await _requestAppApi(
+      '/api/driver/orders/$orderId/accept',
+      method: 'POST',
+    );
+    if (acceptedViaApi) {
+      return;
+    }
+
+    await updateOrderStatus(orderId, OrderStatus.inProgress);
+  }
+
+  Future<void> rejectOrder(String orderId, String reason) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    final rejectedViaApi = await _requestAppApi(
+      '/api/driver/orders/$orderId/reject',
+      method: 'POST',
+    );
+    if (rejectedViaApi) {
+      return;
+    }
+
+    await cancelOrder(orderId, reason);
+  }
+
   Future<void> updateOrderStatus(String orderId, OrderStatus status) async {
     if (_mockMode) {
       await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+
+    final updatedViaApi = await _requestAppApi(
+      '/api/driver/orders/$orderId/status',
+      method: 'POST',
+      body: {'status': status.apiValue},
+    );
+    if (updatedViaApi) {
       return;
     }
 

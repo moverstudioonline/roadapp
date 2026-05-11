@@ -1,33 +1,39 @@
 import { NextResponse } from "next/server";
+import { getDriverForUser } from "@/lib/driver/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET() {
-  const supabase = await createServerSupabaseClient();
+export async function GET(request: Request) {
+  const supabase = await createServerSupabaseClient(request);
   const auth = await supabase.auth.getUser();
 
   if (!auth.data.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: driver, error } = await supabase
-    .from("drivers")
-    .select("*")
-    .eq("user_id", auth.data.user.id)
-    .single();
+  try {
+    const driver = await getDriverForUser(supabase, auth.data.user.id);
+    if (!driver) {
+      return NextResponse.json({ error: "Driver not found" }, { status: 404 });
+    }
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data, error } = await supabase
+      .from("drivers")
+      .select("*")
+      .eq("id", driver.id)
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(data);
+  } catch (error) {
+    return NextResponse.json({ error: String(error) }, { status: 500 });
   }
-
-  if (!driver) {
-    return NextResponse.json({ error: "Driver not found" }, { status: 404 });
-  }
-
-  return NextResponse.json(driver);
 }
 
 export async function PATCH(request: Request) {
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient(request);
   const auth = await supabase.auth.getUser();
 
   if (!auth.data.user) {
@@ -44,16 +50,25 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { data: updated, error } = await supabase
-    .from("drivers")
-    .update({ status: body.status })
-    .eq("user_id", auth.data.user.id)
-    .select("*")
-    .single();
+  try {
+    const driver = await getDriverForUser(supabase, auth.data.user.id);
+    if (!driver) {
+      return NextResponse.json({ error: "Driver not found" }, { status: 404 });
+    }
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data: updated, error } = await supabase
+      .from("drivers")
+      .update({ status: body.status })
+      .eq("id", driver.id)
+      .select("*")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    return NextResponse.json({ error: String(error) }, { status: 500 });
   }
-
-  return NextResponse.json(updated);
 }

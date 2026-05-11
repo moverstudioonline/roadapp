@@ -1,22 +1,19 @@
 import { NextResponse } from "next/server";
+import { ACTIVE_DRIVER_ORDER_STATUSES } from "@/lib/driver/order-status";
+import { requireDriverAccess } from "@/lib/driver/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET() {
-  const supabase = await createServerSupabaseClient();
+export async function GET(request: Request) {
+  const supabase = await createServerSupabaseClient(request);
   const auth = await supabase.auth.getUser();
 
   if (!auth.data.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", auth.data.user.id)
-    .single();
-
-  if (!profile || profile.role !== "driver") {
-    return NextResponse.json({ error: "Forbidden - drivers only" }, { status: 403 });
+  const access = await requireDriverAccess(supabase, auth.data.user.id);
+  if ("error" in access) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   const { data: orders, error } = await supabase
@@ -27,8 +24,8 @@ export async function GET() {
       customer:profiles!customer_id(full_name, phone)
     `
     )
-    .eq("driver_id", auth.data.user.id)
-    .in("status", ["assigned", "in_progress"])
+    .eq("driver_id", access.driver.id)
+    .in("status", [...ACTIVE_DRIVER_ORDER_STATUSES])
     .order("created_at", { ascending: false });
 
   if (error) {

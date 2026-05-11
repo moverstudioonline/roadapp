@@ -91,6 +91,13 @@ export default function DriverDashboardPage() {
       setLoading(false);
     };
     load();
+
+    const interval = setInterval(() => {
+      void fetchActiveOrder();
+      void fetchProfile();
+    }, 15000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogout = async () => {
@@ -120,26 +127,57 @@ export default function DriverDashboardPage() {
     }
   };
 
-  const updateOrderStatus = async (status: string) => {
+  const runOrderAction = async (path: string, options?: RequestInit) => {
     if (!activeOrder) return;
+
     setActionLoading(true);
+    setError(null);
+
     try {
-      const res = await fetch(`/api/orders/${activeOrder.id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+      const res = await fetch(path, {
+        cache: "no-store",
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options?.headers ?? {}),
+        },
       });
-      if (res.ok) {
-        await fetchActiveOrder();
-      } else {
-        setError("Възникна грешка при обновяване на статуса");
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error || "Възникна грешка при действието по поръчката");
+        return;
       }
+
+      await Promise.all([fetchActiveOrder(), fetchProfile()]);
     } catch (err) {
       console.error(err);
-      setError("Възникна грешка при обновяване на статуса");
+      setError("Възникна грешка при действието по поръчката");
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const acceptOrder = async () => {
+    if (!activeOrder) return;
+    await runOrderAction(`/api/driver/orders/${activeOrder.id}/accept`, {
+      method: "POST",
+    });
+  };
+
+  const rejectOrder = async () => {
+    if (!activeOrder) return;
+    await runOrderAction(`/api/driver/orders/${activeOrder.id}/reject`, {
+      method: "POST",
+    });
+  };
+
+  const updateOrderStatus = async (status: string) => {
+    if (!activeOrder) return;
+    await runOrderAction(`/api/driver/orders/${activeOrder.id}/status`, {
+      method: "POST",
+      body: JSON.stringify({ status }),
+    });
   };
 
   if (loading) {
@@ -191,10 +229,29 @@ export default function DriverDashboardPage() {
               <div className="mt-2 text-sm text-slate-600">⚖️ Тегло: {activeOrder.vehicle_weight_kg ?? "—"} кг</div>
               {activeOrder.notes && <div className="mt-2 text-sm text-slate-600">📝 {activeOrder.notes}</div>}
 
-              <div className="mt-4 flex gap-3">
+              <div className="mt-4 flex flex-wrap gap-3">
                 {activeOrder.status === "assigned" && (
+                  <>
+                    <button
+                      onClick={acceptOrder}
+                      disabled={actionLoading}
+                      className="flex-1 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      Приеми
+                    </button>
+                    <button
+                      onClick={rejectOrder}
+                      disabled={actionLoading}
+                      className="flex-1 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                    >
+                      Откажи
+                    </button>
+                  </>
+                )}
+
+                {activeOrder.status === "in_progress" && (
                   <button
-                    onClick={() => updateOrderStatus("in_progress")}
+                    onClick={() => updateOrderStatus("on_route")}
                     disabled={actionLoading}
                     className="flex-1 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
@@ -202,7 +259,17 @@ export default function DriverDashboardPage() {
                   </button>
                 )}
 
-                {activeOrder.status !== "completed" && (
+                {(activeOrder.status === "on_route" || activeOrder.status === "in_progress") && (
+                  <button
+                    onClick={() => updateOrderStatus("arrived")}
+                    disabled={actionLoading}
+                    className="flex-1 rounded-lg bg-amber-600 px-4 py-3 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                  >
+                    Пристигнах
+                  </button>
+                )}
+
+                {activeOrder.status !== "completed" && activeOrder.status !== "cancelled" && (
                   <button
                     onClick={() => updateOrderStatus("completed")}
                     disabled={actionLoading}

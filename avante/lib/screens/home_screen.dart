@@ -200,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _acceptOrder(Order order) async {
-    await _supabase.updateOrderStatus(order.id, OrderStatus.inProgress);
+    await _supabase.acceptOrder(order.id);
     await _loadData();
     if (mounted) {
       Navigator.push(
@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _declineOrder(Order order) async {
-    await _supabase.cancelOrder(order.id, 'Отказано от шофьора');
+    await _supabase.rejectOrder(order.id, 'Отказано от шофьора');
     await _loadData();
   }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireDriverAccess } from "@/lib/driver/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -17,21 +18,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient(request);
   const auth = await supabase.auth.getUser();
 
   if (!auth.data.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", auth.data.user.id)
-    .single();
-
-  if (!profile || profile.role !== "driver") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const access = await requireDriverAccess(supabase, auth.data.user.id);
+  if ("error" in access) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   const updateData: Record<string, unknown> = {
@@ -47,7 +43,7 @@ export async function POST(request: Request) {
   const { data: updated, error } = await supabase
     .from("drivers")
     .update(updateData)
-    .eq("id", auth.data.user.id)
+    .eq("id", access.driver.id)
     .select("id, status, current_lat, current_lng, last_seen_at")
     .single();
 
