@@ -34,11 +34,12 @@ export function DriverStatusToggle({ value, disabled, onChange }: DriverStatusTo
               key={option.value}
               type="button"
               disabled={disabled}
+              aria-pressed={selected}
               onClick={() => onChange(option.value)}
               className={`rounded-2xl px-3 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 selected
-                  ? tone.chip
-                  : "border border-white/10 bg-[#111111] text-slate-400 hover:border-white/20 hover:text-slate-200"
+                  ? `${tone.chip} scale-[1.02]`
+                  : "border border-white/10 bg-[#111111] text-slate-500 hover:border-white/20 hover:text-slate-300"
               }`}
             >
               {option.label}

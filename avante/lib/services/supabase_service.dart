@@ -214,24 +214,38 @@ class SupabaseService {
     }
 
     try {
-      final response = await _client.get(
-        Uri.parse('$_baseUrl/rest/v1/drivers?user_id=eq.$userId&select=*'),
-        headers: _headers,
-      );
+      final apiData = await _requestAppApiJson('/api/driver/me');
+      if (apiData != null && apiData['id'] != null) {
+        final driver = Driver.fromJson(apiData);
+        await cacheDriver(driver);
+        return driver;
+      }
 
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        if (data.isNotEmpty) {
-          final driver = Driver.fromJson(data[0]);
-          await cacheDriver(driver);
-          return driver;
+      final lookupUrls = <String>[
+        '$_baseUrl/rest/v1/drivers?user_id=eq.$userId&select=*',
+        '$_baseUrl/rest/v1/drivers?id=eq.$userId&select=*',
+      ];
+
+      for (final url in lookupUrls) {
+        final response = await _client.get(
+          Uri.parse(url),
+          headers: _headers,
+        );
+
+        if (response.statusCode == 200) {
+          final List<dynamic> data = jsonDecode(response.body);
+          if (data.isNotEmpty) {
+            final driver = Driver.fromJson(data[0] as Map<String, dynamic>);
+            await cacheDriver(driver);
+            return driver;
+          }
         }
       }
     } catch (e) {
       // Return cached driver if available
       return _getCachedDriver();
     }
-    return null;
+    return _getCachedDriver();
   }
 
   Future<void> updateDriverStatus(String driverId, DriverStatus status) async {
@@ -403,6 +417,20 @@ class SupabaseService {
     }
 
     try {
+      Map<String, dynamic>? apiData;
+      try {
+        apiData = await _requestAppApiJson('/api/driver/orders');
+      } catch (_) {
+        apiData = null;
+      }
+      if (apiData != null && apiData['orders'] is List) {
+        final orders = (apiData['orders'] as List)
+            .map((json) => Order.fromJson(json as Map<String, dynamic>))
+            .toList();
+        await _cacheOrders(orders);
+        return orders;
+      }
+
       final response = await _client.get(
         Uri.parse(
             '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=in.(assigned,in_progress,on_route,arrived)&order=created_at.desc'),

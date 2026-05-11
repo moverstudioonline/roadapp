@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from 'next/navigation';
 import { customerAuthHeaders, ensureCustomerSession } from "@/lib/customer/session";
+import { useSupabaseRealtimeRefresh } from "@/hooks/useSupabaseRealtimeRefresh";
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   ssr: false,
@@ -22,6 +23,24 @@ type DriverInfo = {
   phone_number: string;
   vehicle_type: string | null;
 };
+
+type OrderPollResponse = {
+  status?: string;
+  driver_id?: string | null;
+  driver?: DriverInfo | null;
+};
+
+const MAX_DRIVER_SEARCH_ATTEMPTS = 90;
+const DRIVER_SEARCH_POLL_MS = 3000;
+
+function isOrderAssigned(data: OrderPollResponse) {
+  return (
+    data.status === "assigned" ||
+    data.status === "in_progress" ||
+    data.status === "on_route" ||
+    Boolean(data.driver_id)
+  );
+}
 
 export default function CustomerRequestPage() {
   const router = useRouter();
@@ -74,6 +93,91 @@ export default function CustomerRequestPage() {
       setGpsStatus("unavailable");
     }
   }, []);
+
+  const applyAssignedOrder = useCallback((data: OrderPollResponse) => {
+    if (data.driver) {
+      setDriverInfo({
+        full_name: data.driver.full_name,
+        phone_number: data.driver.phone_number,
+        vehicle_type: data.driver.vehicle_type,
+      });
+    }
+    setStatus("assigned");
+  }, []);
+
+  const checkOrderAssignment = useCallback(
+    async (targetOrderId = orderId): Promise<boolean> => {
+      if (!targetOrderId) {
+        return false;
+      }
+
+      try {
+        const session = await ensureCustomerSession();
+        const res = await fetch(`/api/orders?id=${targetOrderId}`, {
+          headers: customerAuthHeaders(session),
+          credentials: "include",
+        });
+
+        if (!res.ok) {
+          return false;
+        }
+
+        const data = (await res.json()) as OrderPollResponse;
+        if (isOrderAssigned(data)) {
+          applyAssignedOrder(data);
+          return true;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+
+      return false;
+    },
+    [applyAssignedOrder, orderId]
+  );
+
+  const realtimeTables = useMemo(
+    () =>
+      orderId
+        ? [{ table: "orders" as const, filter: `id=eq.${orderId}` }]
+        : [],
+    [orderId]
+  );
+
+  useSupabaseRealtimeRefresh(
+    () => {
+      void checkOrderAssignment();
+    },
+    realtimeTables,
+    status === "searching" && Boolean(orderId)
+  );
+
+  const pollForDriver = useCallback(
+    async (attempts: number, targetOrderId: string) => {
+      if (attempts >= MAX_DRIVER_SEARCH_ATTEMPTS) {
+        setStatus("failed");
+        return;
+      }
+
+      const assigned = await checkOrderAssignment(targetOrderId);
+      if (assigned) {
+        return;
+      }
+
+      window.setTimeout(() => {
+        void pollForDriver(attempts + 1, targetOrderId);
+      }, DRIVER_SEARCH_POLL_MS);
+    },
+    [checkOrderAssignment]
+  );
+
+  useEffect(() => {
+    if (status !== "searching" || !orderId) {
+      return;
+    }
+
+    void checkOrderAssignment(orderId);
+  }, [status, orderId, checkOrderAssignment]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,55 +250,26 @@ export default function CustomerRequestPage() {
       }
 
       const orderData = await orderRes.json();
-      const newOrderId = orderData.order?.id || orderData.id;
+      const createdOrder = (orderData.order ?? orderData) as OrderPollResponse & {
+        id?: string;
+      };
+      const newOrderId = createdOrder.id || orderData.id;
       if (!newOrderId) {
         throw new Error("No order ID in response");
       }
       setOrderId(newOrderId);
-      setStatus("searching");
 
-      // 3. Start automatic driver search (60 second polling)
-      pollForDriver(newOrderId, 0, authHeaders);
+      if (isOrderAssigned(createdOrder)) {
+        applyAssignedOrder(createdOrder);
+        return;
+      }
+
+      setStatus("searching");
+      void pollForDriver(0, newOrderId);
     } catch (err) {
       console.error(err);
       setSubmitError(err instanceof Error ? err.message : "Неуспешно създаване на заявката");
       setStatus("failed");
-    }
-  };
-
-  const pollForDriver = async (
-    id: string,
-    attempts = 0,
-    authHeaders: Record<string, string> = {}
-  ) => {
-    if (attempts > 12) { // 60 seconds total (5s * 12)
-      setStatus("failed");
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/orders?id=${id}`, {
-        headers: authHeaders,
-        credentials: "include",
-      });
-      const data = await res.json();
-      
-      if (data.status === "assigned" || data.status === "in_progress" || data.driver_id) {
-        if (data.driver) {
-          setDriverInfo({
-            full_name: data.driver.full_name,
-            phone_number: data.driver.phone_number,
-            vehicle_type: data.driver.vehicle_type
-          });
-        }
-        setStatus("assigned");
-        return;
-      }
-
-      // Continue polling
-      setTimeout(() => pollForDriver(id, attempts + 1, authHeaders), 5000);
-    } catch (err) {
-      setTimeout(() => pollForDriver(id, attempts + 1, authHeaders), 5000);
     }
   };
 
@@ -203,7 +278,7 @@ export default function CustomerRequestPage() {
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-6">
         <div className="h-16 w-16 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
         <h2 className="text-2xl font-bold">Търсим най-близкия свободен шофьор...</h2>
-        <p className="text-gray-600">Това може да отнеме до 60 секунди</p>
+        <p className="text-gray-600">Това може да отнеме до няколко минути</p>
         {orderId && (
           <div className="rounded-lg bg-gray-100 px-4 py-2">
             Номер на заявка: <strong>{orderId}</strong>

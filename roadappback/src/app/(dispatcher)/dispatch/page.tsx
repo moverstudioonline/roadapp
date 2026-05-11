@@ -60,7 +60,6 @@ const DRIVER_STATUS_COLORS: Record<string, string> = {
 };
 
 const ACTIVE_ORDER_STATUSES = [
-  "new",
   "assigned",
   "accepted",
   "in_progress",

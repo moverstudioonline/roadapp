@@ -34,6 +34,15 @@ class _OrdersScreenState extends State<OrdersScreen>
 
   Future<void> _loadOrders() async {
     setState(() => _isLoading = true);
+
+    final cachedOrders = await _supabase.readCachedOrders();
+    if (cachedOrders.isNotEmpty && mounted) {
+      setState(() {
+        _orders = cachedOrders;
+        _isLoading = false;
+      });
+    }
+
     try {
       final userId = _authService.userId;
       if (userId == null) {
@@ -43,28 +52,29 @@ class _OrdersScreenState extends State<OrdersScreen>
       final driver = await _supabase.getDriverProfile(userId);
       final driverId = driver?.id;
       if (driverId == null) {
-        throw Exception('Driver profile not found');
+        setState(() {
+          _orders = cachedOrders;
+          _isOffline = cachedOrders.isNotEmpty;
+          _isLoading = false;
+        });
+        return;
       }
 
       final orders = await _supabase.getActiveOrders(driverId);
+      if (!mounted) return;
+
       setState(() {
         _orders = orders;
         _isOffline = false;
         _isLoading = false;
       });
-    } catch (e) {
-      final userId = _authService.userId;
-      List<Order> cached = [];
-      if (userId != null) {
-        final driver = await _supabase.getDriverProfile(userId);
-        if (driver != null) {
-          cached = await _supabase.getActiveOrders(driver.id);
-        }
-      }
+    } catch (_) {
+      final latestOrders = await _supabase.readCachedOrders();
+      if (!mounted) return;
 
       setState(() {
-        _orders = cached;
-        _isOffline = true;
+        _orders = latestOrders;
+        _isOffline = latestOrders.isNotEmpty;
         _isLoading = false;
       });
     }

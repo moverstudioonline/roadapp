@@ -329,6 +329,15 @@ export async function PATCH(request: Request) {
     if (requestedStatus !== undefined) updateData.status = requestedStatus;
     if (driverId !== undefined) updateData.driver_id = driverId;
 
+    if (
+      driverId &&
+      driverId !== existingOrder.driver_id &&
+      currentStatus === "new" &&
+      updateData.status === undefined
+    ) {
+      updateData.status = "assigned";
+    }
+
     // Set completed_at when marking as completed
     if (requestedStatus === "completed") {
       updateData.completed_at = new Date().toISOString();
@@ -406,14 +415,13 @@ export async function PATCH(request: Request) {
         .update({ status: "busy" })
         .eq("id", driverId)
         .select()
-        .single();
+        .maybeSingle();
 
       if (newDriverError) {
         console.error("[admin/orders] new driver busy error", newDriverError);
-        return jsonResponse({ error: newDriverError.message }, { status: 500 });
+      } else {
+        console.log("DRIVER UPDATED", newDriverResult);
       }
-
-      console.log("DRIVER UPDATED", newDriverResult);
     }
 
     const { data: finalOrderState, error: finalOrderStateError } = await supabase

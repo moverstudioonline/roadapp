@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { suggestDrivers } from "@/lib/dispatch/suggest";
+import { ACTIVE_DRIVER_ORDER_STATUSES } from "@/lib/driver/order-status";
 import { ensureCustomerProfile } from "@/lib/profiles/ensure-customer";
 
 type CreateOrderBody = {
@@ -156,15 +157,15 @@ export async function POST(req: Request) {
         // If driver is online, fetch their active orders separately (no join)
         let activeOrders: Array<{ id: string; status: string }> = [];
         if (driverCheck && driverCheck.status === 'online') {
-            const { data: driverOrders } = await supabaseAdmin
+          const { data: driverOrders } = await supabaseAdmin
             .from('orders')
             .select('id, status')
             .eq('driver_id', selected.driverId)
-            .in('status', ['assigned', 'in_progress']);
+            .in('status', [...ACTIVE_DRIVER_ORDER_STATUSES]);
           activeOrders = driverOrders || [];
         }
 
-        if (driverCheck && activeOrders.length === 0) {
+        if (driverCheck?.status === 'online' && activeOrders.length === 0) {
           // Driver is online, assign them and mark driver as busy
           const { data: updatedOrder, error: updateError } = await supabaseAdmin
             .from('orders')
@@ -184,29 +185,16 @@ export async function POST(req: Request) {
               .from('drivers')
               .update({ status: 'busy' })
               .eq('id', selected.driverId)
-              .eq('status', 'online')
               .select('id, status')
               .maybeSingle();
 
-            if (driverBusyError || !busyDriver) {
+            if (driverBusyError) {
               console.error('[orders] auto-assign driver busy update error', driverBusyError);
-
-              // Attempt to roll back the order so we do not leave a half-assigned state.
-              const { error: rollbackError } = await supabaseAdmin
-                .from('orders')
-                .update({ driver_id: null, status: 'new' })
-                .eq('id', createdOrder.id)
-                .eq('status', 'assigned')
-                .select('id')
-                .maybeSingle();
-
-              if (rollbackError) {
-                console.error('[orders] auto-assign rollback error', rollbackError);
-              }
             } else {
               console.log('DRIVER DB UPDATED', busyDriver);
-              autoAssignSucceeded = true;
             }
+
+            autoAssignSucceeded = true;
           }
 
           if (autoAssignSucceeded) {

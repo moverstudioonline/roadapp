@@ -98,14 +98,15 @@ async function readCurrentPosition(): Promise<Coordinates> {
   });
 }
 
-async function saveStationaryLocation(coords: Coordinates, presence: DriverPresence) {
+async function saveStationaryLocation(coords: Coordinates) {
   const res = await fetch("/api/driver/location", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    cache: "no-store",
     body: JSON.stringify({
       lat: coords.lat,
       lng: coords.lng,
-      status: presence,
       source: "web",
     }),
   });
@@ -120,6 +121,8 @@ async function clearStationaryTrackingSource() {
   const res = await fetch("/api/driver/location", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    cache: "no-store",
     body: JSON.stringify({ clear_tracking_source: true }),
   });
 
@@ -178,7 +181,7 @@ export function DriverStationaryLocationPanel({
 
     try {
       const coords = await readCurrentPosition();
-      await saveStationaryLocation(coords, presence);
+      await saveStationaryLocation(coords);
       writeStoredPreference(true);
       writeStoredCoordinates(coords);
       setEnabled(true);
@@ -196,7 +199,7 @@ export function DriverStationaryLocationPanel({
   };
 
   return (
-    <section className="hidden rounded-3xl border border-white/10 bg-[#111111] p-5 lg:block">
+    <section className="rounded-3xl border border-white/10 bg-[#111111] p-5">
       <div className="text-xs uppercase tracking-[0.2em] text-slate-500">Десктоп</div>
       <h2 className="mt-1 text-lg font-semibold text-white">Стационарна локация</h2>
       <p className="mt-2 text-sm text-slate-400">

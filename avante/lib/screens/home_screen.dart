@@ -167,10 +167,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       (order) => order.status == OrderStatus.assigned,
     );
     if (hasAssignedOrder) {
-      return Duration(seconds: _orderRealtime.isConnected ? 15 : 8);
+      return const Duration(seconds: 8);
     }
 
-    return Duration(seconds: _orderRealtime.isConnected ? 60 : 30);
+    return const Duration(seconds: 10);
   }
 
   void _startPolling() {

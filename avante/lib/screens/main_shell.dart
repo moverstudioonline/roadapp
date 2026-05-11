@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'orders_screen.dart';
-import 'earnings_screen.dart';
 import 'profile_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -17,28 +16,24 @@ class _MainShellState extends State<MainShell> {
   final List<Widget> _screens = [
     const HomeScreen(),
     const OrdersScreen(),
-    const EarningsScreen(),
     const ProfileScreen(),
   ];
 
   final List<String> _labels = [
     'Начало',
     'Поръчки',
-    'Приходи',
     'Профил',
   ];
 
   final List<IconData> _icons = [
     Icons.home_outlined,
     Icons.assignment_outlined,
-    Icons.account_balance_wallet_outlined,
     Icons.person_outline,
   ];
 
   final List<IconData> _activeIcons = [
     Icons.home,
     Icons.assignment,
-    Icons.account_balance_wallet,
     Icons.person,
   ];
 

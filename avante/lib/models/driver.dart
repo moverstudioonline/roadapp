@@ -25,20 +25,29 @@ class Driver {
     required this.updatedAt,
   });
 
-  factory Driver.fromJson(Map<String, dynamic> json) => Driver(
-        id: json['id'] as String,
-        userId: json['user_id'] as String,
-        fullName: json['full_name'] as String,
-        phoneNumber: json['phone_number'] as String,
-        status: DriverStatusApi.fromApi(json['status'] as String?),
-        lat: (json['current_lat'] as num?)?.toDouble() ??
-            (json['lat'] as num?)?.toDouble(),
-        lng: (json['current_lng'] as num?)?.toDouble() ??
-            (json['lng'] as num?)?.toDouble(),
-        rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
-      );
+  factory Driver.fromJson(Map<String, dynamic> json) {
+    final createdAt = json['created_at'] != null
+        ? DateTime.parse(json['created_at'] as String)
+        : DateTime.now();
+    final updatedAt = json['updated_at'] != null
+        ? DateTime.parse(json['updated_at'] as String)
+        : createdAt;
+
+    return Driver(
+      id: json['id'] as String,
+      userId: (json['user_id'] as String?) ?? (json['id'] as String),
+      fullName: (json['full_name'] as String?) ?? '',
+      phoneNumber: (json['phone_number'] as String?) ?? '',
+      status: DriverStatusApi.fromApi(json['status'] as String?),
+      lat: (json['current_lat'] as num?)?.toDouble() ??
+          (json['lat'] as num?)?.toDouble(),
+      lng: (json['current_lng'] as num?)?.toDouble() ??
+          (json['lng'] as num?)?.toDouble(),
+      rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

@@ -32,6 +32,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
 
+    final cachedDriver = await _supabase.readCachedDriver();
+    if (cachedDriver != null && mounted) {
+      setState(() {
+        _driver = cachedDriver;
+        _isLoading = false;
+      });
+    }
+
     try {
       final userId = _authService.userId;
       if (userId == null) {
@@ -39,40 +47,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
 
       _driver = await _supabase.getDriverProfile(userId);
+      _driver ??= await _supabase.readCachedDriver();
       final driverId = _driver?.id;
       if (driverId == null) {
-        throw Exception('Driver profile not found');
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        return;
       }
 
-      // Get today's completed orders
-      final todayStart = DateTime(
-        DateTime.now().year,
-        DateTime.now().month,
-        DateTime.now().day,
-      );
-      final todayOrders = await _supabase.getCompletedOrders(
-        driverId,
-        todayStart,
-      );
+      var todayCount = 0;
+      var monthCount = 0;
 
-      // Get this month's completed orders
-      final monthStart = DateTime(
-        DateTime.now().year,
-        DateTime.now().month,
-        1,
-      );
-      final monthOrders = await _supabase.getCompletedOrders(
-        driverId,
-        monthStart,
-      );
+      try {
+        final todayStart = DateTime(
+          DateTime.now().year,
+          DateTime.now().month,
+          DateTime.now().day,
+        );
+        final todayOrders = await _supabase.getCompletedOrders(
+          driverId,
+          todayStart,
+        );
+
+        final monthStart = DateTime(
+          DateTime.now().year,
+          DateTime.now().month,
+          1,
+        );
+        final monthOrders = await _supabase.getCompletedOrders(
+          driverId,
+          monthStart,
+        );
+
+        todayCount = todayOrders.length;
+        monthCount = monthOrders.length;
+      } catch (_) {
+        todayCount = 0;
+        monthCount = 0;
+      }
+
+      if (!mounted) return;
 
       setState(() {
-        _todayCount = todayOrders.length;
-        _monthCount = monthOrders.length;
+        _todayCount = todayCount;
+        _monthCount = monthCount;
         _isLoading = false;
       });
-    } catch (e) {
-      setState(() => _isLoading = false);
+    } catch (_) {
+      _driver ??= await _supabase.readCachedDriver();
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
 

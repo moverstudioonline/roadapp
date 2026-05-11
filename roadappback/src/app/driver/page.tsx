@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSupabaseRealtimeRefresh } from "@/hooks/useSupabaseRealtimeRefresh";
 import { useRouter } from "next/navigation";
 import { ActiveOrderPanel, type DriverOrderView } from "@/components/driver/ActiveOrderPanel";
@@ -51,10 +51,14 @@ export default function DriverDashboardPage() {
   const [vehicles, setVehicles] = useState<DriverVehicle[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
   const [fleetBusy, setFleetBusy] = useState(false);
+  const presenceUserChangedAtRef = useRef(0);
 
   const fetchProfile = async () => {
     try {
-      const res = await fetch("/api/driver/me");
+      const res = await fetch("/api/driver/me", {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (res.status === 401) {
         router.push("/driver/login");
         return;
@@ -65,13 +69,18 @@ export default function DriverDashboardPage() {
         return;
       }
 
-      if (res.ok) {
-        const data = (await res.json()) as Driver;
-        setDriver(data);
-        setPresence(normalizeDriverPresence(data?.status));
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error || "Неуспешно зареждане на шофьорския профил.");
+        return;
       }
+
+      const data = (await res.json()) as Driver;
+      setDriver(data);
+      setPresence(normalizeDriverPresence(data?.status));
     } catch (err) {
       console.error(err);
+      setError("Неуспешно зареждане на шофьорския профил.");
     }
   };
 
@@ -174,26 +183,112 @@ export default function DriverDashboardPage() {
     router.push("/driver/login");
   };
 
+  const syncWebLocation = async (status: DriverPresence) => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      return "Браузърът не поддържа геолокация. Разрешете локацията за сайта или ползвайте мобилното приложение.";
+    }
+
+    const coords = await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+        (error) => {
+          if (error.code === error.PERMISSION_DENIED) {
+            reject(new Error("Разрешете достъп до локацията в браузъра, за да ви вижда диспечерът."));
+            return;
+          }
+
+          if (error.code === error.TIMEOUT) {
+            reject(new Error("Изчакването на локацията изтече. Опитайте отново."));
+            return;
+          }
+
+          reject(new Error("Неуспешно определяне на текущата локация."));
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
+        }
+      );
+    });
+
+    const res = await fetch("/api/driver/location", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify({
+        lat: coords.lat,
+        lng: coords.lng,
+        status,
+        source: "web",
+      }),
+    });
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error || "Неуспешно запазване на локацията.");
+    }
+  };
+
   const updatePresence = async (status: DriverPresence) => {
+    const previousPresence = presence;
     setActionLoading(true);
     setError(null);
+    presenceUserChangedAtRef.current = Date.now();
+    setPresence(status);
 
     try {
       const res = await fetch("/api/driver/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
         body: JSON.stringify({ status }),
       });
 
+      const body = (await res.json().catch(() => null)) as
+        | (Driver & { error?: string })
+        | { error?: string }
+        | null;
+
       if (!res.ok) {
-        setError("Възникна грешка при смяна на статуса");
+        setPresence(previousPresence);
+        setError(body?.error || "Възникна грешка при смяна на статуса");
         return;
       }
 
-      setPresence(status);
-      await fetchProfile();
+      const updatedDriver = body as Driver | null;
+      const nextPresence = normalizeDriverPresence(updatedDriver?.status ?? status);
+      if (updatedDriver?.status && nextPresence !== status) {
+        setError(
+          `Заявеният статус е „${status}“, но сървърът върна „${nextPresence}“. Проверете активна поръчка или опреснете страницата.`
+        );
+      }
+      setPresence(nextPresence);
+      if (updatedDriver?.id) {
+        setDriver(updatedDriver);
+      }
+
+      if (status === "online") {
+        try {
+          await syncWebLocation(nextPresence);
+        } catch (locationError) {
+          setError(
+            locationError instanceof Error
+              ? `${locationError.message} Статусът е „Онлайн“, но без координати няма да получавате поръчки.`
+              : "Статусът е „Онлайн“, но локацията не беше записана."
+          );
+        }
+      }
     } catch (err) {
       console.error(err);
+      setPresence(previousPresence);
       setError("Възникна грешка при смяна на статуса");
     } finally {
       setActionLoading(false);
