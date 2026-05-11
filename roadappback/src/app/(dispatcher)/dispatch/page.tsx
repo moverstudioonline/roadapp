@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, type FormEvent, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type FormEvent, type ReactNode } from "react";
+import { useSupabaseRealtimeRefresh } from "@/hooks/useSupabaseRealtimeRefresh";
 
 type OrderStatus =
   | "new"
@@ -203,17 +204,28 @@ export default function DispatcherDashboard() {
     initialTabAppliedRef.current = true;
   }, [loadingOrders, orders]);
 
+  const refreshDashboard = useCallback(() => {
+    if (document.hidden) {
+      return;
+    }
+    void fetchOrders();
+    void fetchDrivers();
+  }, [fetchDrivers, fetchOrders]);
+
+  const realtimeTables = useMemo(
+    () => [{ table: "orders" as const }, { table: "drivers" as const }],
+    []
+  );
+
+  useSupabaseRealtimeRefresh(refreshDashboard, realtimeTables);
+
   useEffect(() => {
     const refresh = () => {
-      if (document.hidden) {
-        return;
-      }
-      fetchOrders();
-      fetchDrivers();
+      refreshDashboard();
     };
 
     refresh();
-    const interval = setInterval(refresh, 25000);
+    const interval = setInterval(refresh, 60000);
     const handleVisibility = () => {
       if (!document.hidden) {
         refresh();
@@ -225,7 +237,7 @@ export default function DispatcherDashboard() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [fetchOrders]);
+  }, [refreshDashboard]);
 
   // Filter orders by tab
   const filteredOrders = orders.filter((order) => {
@@ -556,7 +568,7 @@ export default function DispatcherDashboard() {
                 Активни: <span className="font-semibold text-white">{activeCount}</span>
               </div>
               <div className="rounded-full border border-white/10 bg-emerald-400/10 px-3 py-2 text-emerald-100">
-                Live refresh на 25 сек.
+                Live refresh на 60 сек. + realtime.
               </div>
             </div>
           </div>

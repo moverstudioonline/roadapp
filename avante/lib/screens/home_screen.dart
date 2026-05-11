@@ -9,6 +9,7 @@ import '../models/enums.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
+import '../services/order_realtime_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
 import '../widgets/driver/driver_screen_header.dart';
@@ -28,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   final LocationService _locationService = LocationService();
+  final OrderRealtimeService _orderRealtime = OrderRealtimeService();
 
   DriverStatus _currentStatus = DriverStatus.offline;
   Driver? _driver;
@@ -72,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
+    await _hydrateCachedState();
     try {
       final userId = _authService.userId;
       if (userId == null) {
@@ -106,12 +109,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
 
       await _syncLocationTracking();
+      await _ensureOrderRealtime();
     } catch (_) {
       setState(() {
         _isOffline = true;
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _hydrateCachedState() async {
+    final cachedDriver = await _supabase.readCachedDriver();
+    final cachedOrders = await _supabase.readCachedOrders();
+    if (!mounted || (cachedDriver == null && cachedOrders.isEmpty)) {
+      return;
+    }
+
+    setState(() {
+      if (cachedDriver != null) {
+        _driver = cachedDriver;
+        _currentStatus = cachedDriver.status;
+      }
+      if (cachedOrders.isNotEmpty) {
+        _orders = cachedOrders;
+      }
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _ensureOrderRealtime() async {
+    final driverId = _driver?.id;
+    if (driverId == null) {
+      return;
+    }
+
+    final token = await _supabase.getAccessToken();
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await _orderRealtime.subscribe(
+      supabaseUrl: _supabase.supabaseUrl,
+      anonKey: _supabase.anonKey,
+      accessToken: token,
+      driverId: driverId,
+      onChanged: () => unawaited(_pollForNewOrders()),
+    );
+    _startPolling();
   }
 
   Duration _pollInterval() {
@@ -123,10 +167,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       (order) => order.status == OrderStatus.assigned,
     );
     if (hasAssignedOrder) {
-      return const Duration(seconds: 8);
+      return Duration(seconds: _orderRealtime.isConnected ? 15 : 8);
     }
 
-    return const Duration(seconds: 30);
+    return Duration(seconds: _orderRealtime.isConnected ? 60 : 30);
   }
 
   void _startPolling() {
@@ -396,6 +440,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
     _connectivitySubscription?.cancel();
+    unawaited(_orderRealtime.unsubscribe());
     super.dispose();
   }
 

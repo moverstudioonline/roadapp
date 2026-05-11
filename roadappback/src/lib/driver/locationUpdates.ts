@@ -28,6 +28,43 @@ function toRadians(degrees: number) {
   return (degrees * Math.PI) / 180;
 }
 
+export function parseLocationPoints(body: {
+  lat?: number;
+  lng?: number;
+  points?: DriverLocationPoint[];
+  p?: unknown;
+}) {
+  if (Array.isArray(body.points)) {
+    return body.points.filter(
+      (point) => point?.lat != null && point?.lng != null
+    );
+  }
+
+  if (Array.isArray(body.p)) {
+    return body.p
+      .map((entry) => {
+        if (!Array.isArray(entry) || entry.length < 2) {
+          return null;
+        }
+
+        const lat = Number(entry[0]);
+        const lng = Number(entry[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          return null;
+        }
+
+        return { lat, lng };
+      })
+      .filter((point): point is DriverLocationPoint => point != null);
+  }
+
+  if (body.lat != null && body.lng != null) {
+    return [{ lat: body.lat, lng: body.lng }];
+  }
+
+  return [];
+}
+
 export function pickLatestLocationPoint(
   points: DriverLocationPoint[] | undefined,
   fallback: { lat?: number; lng?: number }

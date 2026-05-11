@@ -5,6 +5,7 @@ import {
   normalizeDriverLocationClient,
 } from "@/lib/driver/location";
 import {
+  parseLocationPoints,
   pickLatestLocationPoint,
   shouldPersistDriverLocationUpdate,
   type DriverLocationPoint,
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
     source?: string;
     clear_tracking_source?: boolean;
     points?: DriverLocationPoint[];
+    p?: unknown;
   };
 
   const supabase = await createServerSupabaseClient(request);
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, driver: updated });
   }
 
-  const latestPoint = pickLatestLocationPoint(body.points, {
+  const latestPoint = pickLatestLocationPoint(parseLocationPoints(body), {
     lat: body.lat,
     lng: body.lng,
   });

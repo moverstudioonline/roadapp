@@ -19,6 +19,9 @@ class SupabaseService {
   final String _anonKey = 'sb_publishable_LwOSiriGNo3CU78jmjAfgg_iT0l8R7x';
   final String _appApiBaseUrl = 'https://bapp-pi.vercel.app';
 
+  String get supabaseUrl => _baseUrl;
+  String get anonKey => _anonKey;
+
   String? _accessToken;
   String? _refreshToken;
 
@@ -30,6 +33,13 @@ class SupabaseService {
   bool get mockMode => _mockMode;
 
   // Token management
+  Future<String?> getAccessToken() async {
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      await loadTokens();
+    }
+    return _accessToken;
+  }
+
   Future<bool> loadTokens() async {
     if (_mockMode) return false;
 
@@ -343,8 +353,9 @@ class SupabaseService {
     if (_mockMode) return;
 
     final body = <String, dynamic>{
-      'lat': lat,
-      'lng': lng,
+      'p': [
+        [lat, lng],
+      ],
       'source': 'app',
     };
     if (status != null) {
@@ -597,6 +608,14 @@ class SupabaseService {
     } catch (_) {
       return [];
     }
+  }
+
+  Future<Driver?> readCachedDriver() async {
+    return _getCachedDriver();
+  }
+
+  Future<List<Order>> readCachedOrders() async {
+    return _getCachedOrders();
   }
 
   Future<Driver?> _getCachedDriver() async {

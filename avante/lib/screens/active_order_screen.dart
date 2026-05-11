@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../models/order.dart';
 import '../models/enums.dart';
+import '../services/map_tile_cache.dart';
 import '../services/supabase_service.dart';
 
 class ActiveOrderScreen extends StatefulWidget {
@@ -454,7 +455,9 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
             TileLayer(
               urlTemplate: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
               subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'com.via_rector.roadside',
+              tileProvider: CachedNetworkTileProvider(
+                userAgentPackageName: 'com.avante.via_rector',
+              ),
             ),
             MarkerLayer(
               markers: [

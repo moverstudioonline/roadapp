@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSupabaseRealtimeRefresh } from "@/hooks/useSupabaseRealtimeRefresh";
 import { useRouter } from "next/navigation";
 import { ActiveOrderPanel, type DriverOrderView } from "@/components/driver/ActiveOrderPanel";
 import { DriverBalanceCard } from "@/components/driver/DriverBalanceCard";
@@ -123,6 +124,24 @@ export default function DriverDashboardPage() {
     }
   };
 
+  const refreshDriverState = useCallback(() => {
+    if (document.hidden) {
+      return;
+    }
+    void fetchActiveOrder();
+    void fetchProfile();
+  }, []);
+
+  const realtimeTables = useMemo(
+    () =>
+      driver?.id
+        ? [{ table: "orders" as const, filter: `driver_id=eq.${driver.id}` }]
+        : [],
+    [driver?.id]
+  );
+
+  useSupabaseRealtimeRefresh(refreshDriverState, realtimeTables, Boolean(driver?.id));
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -132,15 +151,11 @@ export default function DriverDashboardPage() {
     void load();
 
     const refresh = () => {
-      if (document.hidden) {
-        return;
-      }
-      void fetchActiveOrder();
-      void fetchProfile();
+      refreshDriverState();
     };
 
     refresh();
-    const interval = setInterval(refresh, 25000);
+    const interval = setInterval(refresh, 60000);
     const handleVisibility = () => {
       if (!document.hidden) {
         refresh();

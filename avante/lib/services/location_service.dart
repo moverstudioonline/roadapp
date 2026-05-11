@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_background_geolocation/flutter_background_geolocation.dart' as bg;
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/enums.dart';
+import 'location_smoother.dart';
 import 'supabase_service.dart';
 
 class LocationService extends ChangeNotifier {
@@ -13,6 +16,7 @@ class LocationService extends ChangeNotifier {
   LocationService._internal();
 
   final SupabaseService _supabase = SupabaseService();
+  final LocationSmoother _smoother = LocationSmoother();
 
   static const _maxAccuracyMeters = 50.0;
   static const _maxSpeedMps = 55.0;
@@ -30,6 +34,7 @@ class LocationService extends ChangeNotifier {
   bool _hasActiveOrder = false;
   bool _engineReady = false;
   bool _listenersRegistered = false;
+  bool _batteryExemptionRequested = false;
   DateTime? _lastUploadAt;
   double? _lastUploadedLat;
   double? _lastUploadedLng;
@@ -81,6 +86,8 @@ class LocationService extends ChangeNotifier {
     _lastUploadedLat = null;
     _lastUploadedLng = null;
     _isMoving = false;
+    _batteryExemptionRequested = false;
+    _smoother.reset();
     _pendingLat = null;
     _pendingLng = null;
     _uploadTimer?.cancel();
@@ -187,6 +194,22 @@ class LocationService extends ChangeNotifier {
         ),
       ),
     );
+
+    if (rescueMode) {
+      unawaited(_requestBatteryExemptionIfNeeded());
+    }
+  }
+
+  Future<void> _requestBatteryExemptionIfNeeded() async {
+    if (kIsWeb || !Platform.isAndroid || _batteryExemptionRequested) {
+      return;
+    }
+
+    _batteryExemptionRequested = true;
+    final status = await Permission.ignoreBatteryOptimizations.status;
+    if (!status.isGranted) {
+      await Permission.ignoreBatteryOptimizations.request();
+    }
   }
 
   void _onLocation(bg.Location location) {
@@ -207,10 +230,17 @@ class LocationService extends ChangeNotifier {
       return;
     }
 
-    final lat = location.coords.latitude;
-    final lng = location.coords.longitude;
+    final rawLat = location.coords.latitude;
+    final rawLng = location.coords.longitude;
     final accuracy = location.coords.accuracy;
     final speed = location.coords.speed;
+    final smoothed = _smoother.smooth(
+      rawLat,
+      rawLng,
+      accuracyMeters: accuracy,
+    );
+    final lat = smoothed.lat;
+    final lng = smoothed.lng;
     final wasMoving = _isMoving;
     _isMoving = location.isMoving;
 

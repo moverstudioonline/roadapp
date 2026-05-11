@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSupabaseRealtimeRefresh } from "@/hooks/useSupabaseRealtimeRefresh";
 import { useParams } from "next/navigation";
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
@@ -123,6 +124,23 @@ export default function TrackingPage() {
     }
   };
 
+  const refreshTracking = useCallback(() => {
+    if (document.hidden) {
+      return;
+    }
+    void fetchOrder();
+  }, [orderId]);
+
+  const realtimeTables = useMemo(
+    () =>
+      orderId
+        ? [{ table: "orders" as const, filter: `id=eq.${orderId}` }]
+        : [],
+    [orderId]
+  );
+
+  useSupabaseRealtimeRefresh(refreshTracking, realtimeTables, Boolean(orderId));
+
   // Initial fetch
   useEffect(() => {
     fetchOrder();
@@ -131,12 +149,9 @@ export default function TrackingPage() {
   useEffect(() => {
     const liveStatuses = new Set(["assigned", "in_progress", "on_route", "arrived"]);
     const intervalMs =
-      order?.live || (order && liveStatuses.has(order.status)) ? 6000 : 20000;
+      order?.live || (order && liveStatuses.has(order.status)) ? 8000 : 30000;
     const refresh = () => {
-      if (document.hidden) {
-        return;
-      }
-      void fetchOrder();
+      refreshTracking();
     };
 
     refresh();
@@ -152,7 +167,7 @@ export default function TrackingPage() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [orderId, order?.status, order?.live]);
+  }, [orderId, order?.status, order?.live, refreshTracking]);
 
   if (loading) {
     return (
@@ -357,8 +372,8 @@ export default function TrackingPage() {
       <div style={{ padding: 16, textAlign: "center", color: "#6b7280", fontSize: 12 }}>
         <p>
           {order?.live
-            ? "Местоположението се обновява на всеки 6 секунди."
-            : "Страницата се обновява на всеки 20 секунди."}
+            ? "Местоположението се обновява на всеки 8 секунди + realtime."
+            : "Страницата се обновява на всеки 30 секунди + realtime."}
         </p>
       </div>
     </main>
