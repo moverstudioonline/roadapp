@@ -1,74 +1,85 @@
 import 'package:flutter/material.dart';
 import '../models/enums.dart';
+import '../theme/driver_ui.dart';
 
-class StatusToggle extends StatefulWidget {
+class StatusToggle extends StatelessWidget {
   final DriverStatus currentStatus;
   final ValueChanged<DriverStatus> onStatusChanged;
+  final bool disabled;
 
   const StatusToggle({
     super.key,
     required this.currentStatus,
     required this.onStatusChanged,
+    this.disabled = false,
   });
 
   @override
-  State<StatusToggle> createState() => _StatusToggleState();
-}
-
-class _StatusToggleState extends State<StatusToggle>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Color?> _bgColorAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: DriverUi.sectionDecoration(
+            borderColor: _tone(currentStatus).border,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('СТАТУС', style: DriverUi.sectionLabel()),
+                    const SizedBox(height: 4),
+                    Text(
+                      _label(currentStatus),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_hint(currentStatus), style: DriverUi.bodyMuted()),
+                  ],
+                ),
+              ),
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(top: 4),
+                decoration: BoxDecoration(
+                  color: _tone(currentStatus).dot,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final status in DriverStatus.values) ...[
+              Expanded(
+                child: _StatusChip(
+                  label: _label(status),
+                  selected: status == currentStatus,
+                  tone: _tone(status),
+                  disabled: disabled,
+                  onTap: () => onStatusChanged(status),
+                ),
+              ),
+              if (status != DriverStatus.values.last) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ],
     );
-    _bgColorAnimation = AlwaysStoppedAnimation(_getStatusColor(widget.currentStatus));
   }
 
-  @override
-  void didUpdateWidget(covariant StatusToggle oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentStatus != widget.currentStatus) {
-      _animateToColor(_getStatusColor(widget.currentStatus));
-    }
-  }
-
-  void _animateToColor(Color targetColor) {
-    final currentColor = _bgColorAnimation.value ?? Colors.transparent;
-    _bgColorAnimation = ColorTween(begin: currentColor, end: targetColor).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
-    _controller.forward(from: 0);
-  }
-
-  Color _getStatusColor(DriverStatus status) {
-    switch (status) {
-      case DriverStatus.online:
-        return const Color(0xFF06d001);
-      case DriverStatus.busy:
-        return const Color(0xFFf7a000);
-      case DriverStatus.offline:
-        return const Color(0xFF555555);
-    }
-  }
-
-  Color _getGlowColor(DriverStatus status) {
-    switch (status) {
-      case DriverStatus.online:
-        return const Color(0xFF06d001).withOpacity(0.3);
-      case DriverStatus.busy:
-        return const Color(0xFFf7a000).withOpacity(0.3);
-      case DriverStatus.offline:
-        return const Color(0xFF555555).withOpacity(0.1);
-    }
-  }
-
-  String _getStatusLabel(DriverStatus status) {
+  String _label(DriverStatus status) {
     switch (status) {
       case DriverStatus.online:
         return 'Онлайн';
@@ -79,216 +90,85 @@ class _StatusToggleState extends State<StatusToggle>
     }
   }
 
-  IconData _getStatusIcon(DriverStatus status) {
+  String _hint(DriverStatus status) {
     switch (status) {
       case DriverStatus.online:
-        return Icons.radio_button_checked;
+        return 'Приемайте нови поръчки';
       case DriverStatus.busy:
-        return Icons.timelapse;
+        return 'В момента сте заети';
       case DriverStatus.offline:
-        return Icons.radio_button_unchecked;
+        return 'Не приемайте поръчки';
     }
   }
 
-  void _showStatusPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1a1a1a),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF555555),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              _StatusOption(
-                icon: Icons.radio_button_checked,
-                color: const Color(0xFF06d001),
-                label: 'Онлайн',
-                description: 'Приемайте нови поръчки',
-                isActive: widget.currentStatus == DriverStatus.online,
-                onTap: () {
-                  widget.onStatusChanged(DriverStatus.online);
-                  Navigator.pop(context);
-                },
-              ),
-              const Divider(color: Color(0xFF2a2a2a), height: 1, indent: 72),
-              _StatusOption(
-                icon: Icons.timelapse,
-                color: const Color(0xFFf7a000),
-                label: 'Зает',
-                description: 'В момента сте заети',
-                isActive: widget.currentStatus == DriverStatus.busy,
-                onTap: () {
-                  widget.onStatusChanged(DriverStatus.busy);
-                  Navigator.pop(context);
-                },
-              ),
-              const Divider(color: Color(0xFF2a2a2a), height: 1, indent: 72),
-              _StatusOption(
-                icon: Icons.radio_button_unchecked,
-                color: const Color(0xFF555555),
-                label: 'Офлайн',
-                description: 'Не приемайте поръчки',
-                isActive: widget.currentStatus == DriverStatus.offline,
-                onTap: () {
-                  widget.onStatusChanged(DriverStatus.offline);
-                  Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _showStatusPicker,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Container(
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: LinearGradient(
-                colors: [
-                  (_bgColorAnimation.value ?? const Color(0xFF555555))
-                      .withOpacity(0.3),
-                  const Color(0xFF111111),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(
-                color: (_bgColorAnimation.value ?? const Color(0xFF555555))
-                    .withOpacity(0.4),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: _getGlowColor(widget.currentStatus),
-                  blurRadius: 20,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Pulsing dot for online status
-                if (widget.currentStatus == DriverStatus.online)
-                  _buildPulseDot(),
-                Icon(
-                  _getStatusIcon(widget.currentStatus),
-                  color: _bgColorAnimation.value,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  _getStatusLabel(widget.currentStatus),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: _bgColorAnimation.value,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: Color(0xFF888888),
-                  size: 18,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildPulseDot() {
-    return Container(
-      width: 8,
-      height: 8,
-      margin: const EdgeInsets.only(right: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF06d001),
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  _StatusTone _tone(DriverStatus status) {
+    switch (status) {
+      case DriverStatus.online:
+        return const _StatusTone(
+          dot: DriverUi.accent,
+          border: Color(0x6606d001),
+          selectedBackground: Color(0x1A06d001),
+          selectedForeground: DriverUi.accentSoft,
+        );
+      case DriverStatus.busy:
+        return const _StatusTone(
+          dot: DriverUi.busy,
+          border: Color(0x66f7a000),
+          selectedBackground: Color(0x1Af7a000),
+          selectedForeground: DriverUi.busy,
+        );
+      case DriverStatus.offline:
+        return const _StatusTone(
+          dot: Color(0xFF64748b),
+          border: DriverUi.border,
+          selectedBackground: Color(0x1A64748b),
+          selectedForeground: Color(0xFFcbd5e1),
+        );
+    }
   }
 }
 
-class _StatusOption extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+class _StatusChip extends StatelessWidget {
   final String label;
-  final String description;
-  final bool isActive;
+  final bool selected;
+  final _StatusTone tone;
+  final bool disabled;
   final VoidCallback onTap;
 
-  const _StatusOption({
-    required this.icon,
-    required this.color,
+  const _StatusChip({
     required this.label,
-    required this.description,
-    required this.isActive,
+    required this.selected,
+    required this.tone,
+    required this.disabled,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Icon(icon, color: color, size: 20),
+    return OutlinedButton(
+      onPressed: disabled ? null : onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        backgroundColor: selected ? tone.selectedBackground : DriverUi.surface,
+        foregroundColor: selected ? tone.selectedForeground : DriverUi.muted,
+        side: BorderSide(color: selected ? tone.border : DriverUi.border),
+        shape: const RoundedRectangleBorder(borderRadius: DriverUi.controlRadius),
       ),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: isActive ? color : const Color(0xFFf5f5f5),
-        ),
-      ),
-      subtitle: Text(
-        description,
-        style: const TextStyle(
-          fontSize: 13,
-          color: Color(0xFF888888),
-        ),
-      ),
-      trailing: isActive
-          ? const Icon(Icons.check_circle, color: Color(0xFF06d001))
-          : null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
     );
   }
+}
+
+class _StatusTone {
+  final Color dot;
+  final Color border;
+  final Color selectedBackground;
+  final Color selectedForeground;
+
+  const _StatusTone({
+    required this.dot,
+    required this.border,
+    required this.selectedBackground,
+    required this.selectedForeground,
+  });
 }

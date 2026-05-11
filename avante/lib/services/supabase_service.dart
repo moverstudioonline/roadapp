@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/driver.dart';
+import '../models/driver_vehicle.dart';
 import '../models/order.dart';
 import '../models/enums.dart';
 
@@ -93,6 +94,40 @@ class SupabaseService {
     }
 
     return response.statusCode >= 200 && response.statusCode < 300;
+  }
+
+  Future<Map<String, dynamic>?> _requestAppApiJson(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) async {
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      return null;
+    }
+
+    final uri = Uri.parse('$_appApiBaseUrl$path');
+    final encodedBody = body == null ? null : jsonEncode(body);
+    late final http.Response response;
+
+    switch (method) {
+      case 'PATCH':
+        response = await _client.patch(uri, headers: _appApiHeaders, body: encodedBody);
+        break;
+      case 'POST':
+        response = await _client.post(uri, headers: _appApiHeaders, body: encodedBody);
+        break;
+      default:
+        response = await _client.get(uri, headers: _appApiHeaders);
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isEmpty) {
+        return <String, dynamic>{};
+      }
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw Exception('API error ${response.statusCode}: ${response.body}');
   }
 
   // ==================== AUTH ====================
@@ -223,9 +258,106 @@ class SupabaseService {
     }
   }
 
+  Future<DriverFleetData> getFleet() async {
+    if (_mockMode) {
+      return const DriverFleetData(vehicles: [], activeVehicleId: null);
+    }
+
+    try {
+      final data = await _requestAppApiJson('/api/driver/vehicles');
+      if (data == null) {
+        return const DriverFleetData(vehicles: [], activeVehicleId: null);
+      }
+      return DriverFleetData.fromJson(data);
+    } catch (_) {
+      return const DriverFleetData(vehicles: [], activeVehicleId: null);
+    }
+  }
+
+  Future<DriverFleetData> createVehicle({
+    required String brand,
+    required String plate,
+    required double capacityKg,
+  }) async {
+    if (_mockMode) {
+      return const DriverFleetData(vehicles: [], activeVehicleId: null);
+    }
+
+    final data = await _requestAppApiJson(
+      '/api/driver/vehicles',
+      method: 'POST',
+      body: {
+        'brand': brand,
+        'plate': plate,
+        'capacity_kg': capacityKg,
+      },
+    );
+    if (data == null) {
+      throw Exception('Неуспешно добавяне на автомобил.');
+    }
+    return DriverFleetData.fromJson(data);
+  }
+
+  Future<DriverFleetData> selectVehicle(String vehicleId) async {
+    if (_mockMode) {
+      return const DriverFleetData(vehicles: [], activeVehicleId: null);
+    }
+
+    final data = await _requestAppApiJson(
+      '/api/driver/vehicles',
+      method: 'PATCH',
+      body: {'vehicle_id': vehicleId},
+    );
+    if (data == null) {
+      throw Exception('Неуспешен избор на автомобил.');
+    }
+    return DriverFleetData.fromJson(data);
+  }
+
+  Future<DriverEarningsStats?> getEarningsStats() async {
+    if (_mockMode) {
+      return const DriverEarningsStats(
+        monthlyCompletedOrders: 0,
+        totalCompletedOrders: 0,
+        monthLabel: '',
+      );
+    }
+
+    try {
+      final data = await _requestAppApiJson('/api/driver/earnings');
+      if (data == null) {
+        return null;
+      }
+      return DriverEarningsStats.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> updateDriverLocation(
-      String driverId, double lat, double lng) async {
+    String driverId,
+    double lat,
+    double lng, {
+    DriverStatus? status,
+  }) async {
     if (_mockMode) return;
+
+    final body = <String, dynamic>{
+      'lat': lat,
+      'lng': lng,
+    };
+    if (status != null) {
+      body['status'] = status.apiValue;
+    }
+
+    final updatedViaApi = await _requestAppApi(
+      '/api/driver/location',
+      method: 'POST',
+      body: body,
+    );
+    if (updatedViaApi) {
+      return;
+    }
 
     try {
       await _client.patch(
@@ -234,11 +366,18 @@ class SupabaseService {
         body: jsonEncode({
           'current_lat': lat,
           'current_lng': lng,
-          'last_location_update': DateTime.now().toIso8601String(),
+          'last_seen_at': DateTime.now().toIso8601String(),
+          if (status != null) 'status': status.apiValue,
         }),
       );
-    } catch (e) {
-      // Silently fail for location updates
+    } catch (_) {
+      await _queuePendingAction({
+        'type': 'update_driver_location',
+        'driver_id': driverId,
+        'lat': lat,
+        'lng': lng,
+        if (status != null) 'status': status.apiValue,
+      });
     }
   }
 
@@ -492,6 +631,16 @@ class SupabaseService {
         final type = action['type'] as String;
 
         switch (type) {
+          case 'update_driver_location':
+            await updateDriverLocation(
+              action['driver_id'] as String,
+              (action['lat'] as num).toDouble(),
+              (action['lng'] as num).toDouble(),
+              status: action['status'] == null
+                  ? null
+                  : DriverStatusApi.fromApi(action['status'] as String?),
+            );
+            break;
           case 'update_driver_status':
             await updateDriverStatus(
               action['driver_id'],

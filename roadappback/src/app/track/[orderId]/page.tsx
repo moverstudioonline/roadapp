@@ -22,10 +22,18 @@ const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   )
 });
 
-type OrderStatus = "new" | "assigned" | "in_progress" | "completed" | "cancelled";
+type OrderStatus =
+  | "new"
+  | "assigned"
+  | "in_progress"
+  | "on_route"
+  | "arrived"
+  | "completed"
+  | "cancelled";
 
 type OrderData = {
-  id: string;
+  id?: string;
+  orderId?: string;
   status: OrderStatus;
   pickup_address: string;
   driver_id: string | null;
@@ -35,7 +43,10 @@ type OrderData = {
     vehicle_type: string | null;
     current_lat: number | null;
     current_lng: number | null;
+    last_seen_at?: string | null;
+    status?: string | null;
   };
+  live?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -44,6 +55,8 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   new: "Нова заявка",
   assigned: "Назначен шофьор",
   in_progress: "В процес",
+  on_route: "В движение",
+  arrived: "Пристигнал",
   completed: "Завършена",
   cancelled: "Отменена"
 };
@@ -52,6 +65,8 @@ const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string; border: str
   new: { bg: "#fef3c7", text: "#b45309", border: "#fcd34d" },
   assigned: { bg: "#dbeafe", text: "#1e40af", border: "#93c5fd" },
   in_progress: { bg: "#e9d5ff", text: "#6b21a8", border: "#d8b4fe" },
+  on_route: { bg: "#dbeafe", text: "#1d4ed8", border: "#93c5fd" },
+  arrived: { bg: "#fef3c7", text: "#b45309", border: "#fcd34d" },
   completed: { bg: "#ccfbf1", text: "#134e4a", border: "#99f6e4" },
   cancelled: { bg: "#fee2e2", text: "#991b1b", border: "#fca5a5" }
 };
@@ -77,14 +92,23 @@ export default function TrackingPage() {
   // Fetch order data
   const fetchOrder = async () => {
     if (!orderId) return;
-    
+
     try {
-      const res = await fetch(`/api/orders?id=${orderId}`);
+      const res = await fetch(`/api/track/${orderId}`, { cache: "no-store" });
       if (!res.ok) {
         throw new Error("Поръчката не е намерена");
       }
-      const data: OrderData = await res.json();
-      setOrder(data);
+      const data = (await res.json()) as OrderData;
+      setOrder({
+        id: data.id ?? data.orderId,
+        status: data.status,
+        pickup_address: data.pickup_address,
+        driver_id: data.driver?.id ?? null,
+        driver: data.driver ?? undefined,
+        created_at: data.created_at ?? data.updated_at,
+        updated_at: data.updated_at ?? new Date().toISOString(),
+        live: data.live,
+      });
       setLastUpdate(new Date());
       setError(null);
     } catch (err) {
@@ -99,11 +123,12 @@ export default function TrackingPage() {
     fetchOrder();
   }, [orderId]);
 
-  // Auto-refresh every 10 seconds
   useEffect(() => {
-    const interval = setInterval(fetchOrder, 10000);
+    const liveStatuses = new Set(["assigned", "in_progress", "on_route", "arrived"]);
+    const intervalMs = order?.live || (order && liveStatuses.has(order.status)) ? 4000 : 15000;
+    const interval = setInterval(fetchOrder, intervalMs);
     return () => clearInterval(interval);
-  }, [orderId]);
+  }, [orderId, order?.status, order?.live]);
 
   if (loading) {
     return (
@@ -293,7 +318,11 @@ export default function TrackingPage() {
 
       {/* Footer */}
       <div style={{ padding: 16, textAlign: "center", color: "#6b7280", fontSize: 12 }}>
-        <p>Страницата се обновява автоматично на всеки 10 секунди</p>
+        <p>
+          {order?.live
+            ? "Местоположението се обновява на всеки 4 секунди."
+            : "Страницата се обновява на всеки 15 секунди."}
+        </p>
       </div>
     </main>
   );

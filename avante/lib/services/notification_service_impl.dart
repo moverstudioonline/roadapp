@@ -79,8 +79,6 @@ class NotificationService {
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 500]),
         ledColor: const Color(0xFF06d001),
-        ledOnMs: 1000,
-        ledOffMs: 500,
       ),
     );
 

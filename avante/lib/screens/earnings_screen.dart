@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../models/driver_vehicle.dart';
 import '../models/order.dart';
-import '../models/enums.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../theme/driver_ui.dart';
+import '../widgets/driver/driver_balance_panel.dart';
 
 class EarningsScreen extends StatefulWidget {
   const EarningsScreen({super.key});
@@ -15,7 +17,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
   final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   List<Order> _completedOrders = [];
+  DriverEarningsStats? _earningsStats;
   bool _isLoading = true;
+  bool _showHistory = true;
   double _todayTotal = 0;
   double _weekTotal = 0;
   double _monthTotal = 0;
@@ -65,9 +69,11 @@ class _EarningsScreenState extends State<EarningsScreen> {
         driverId,
         monthStart,
       );
+      final stats = await _supabase.getEarningsStats();
 
       setState(() {
         _completedOrders = monthOrders;
+        _earningsStats = stats;
         _todayTotal = todayOrders.length * 85.0; // Mock: 85 lv per order
         _weekTotal = weekOrders.length * 85.0;
         _monthTotal = monthOrders.length * 85.0;
@@ -81,16 +87,16 @@ class _EarningsScreenState extends State<EarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0a0a0a),
+      backgroundColor: DriverUi.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0a0a0a),
+        backgroundColor: DriverUi.background,
         elevation: 0,
         title: const Text(
           'Приходи',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFf5f5f5),
+            color: Colors.white,
           ),
         ),
         actions: [
@@ -102,12 +108,12 @@ class _EarningsScreenState extends State<EarningsScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF06d001)),
+              child: CircularProgressIndicator(color: DriverUi.accent),
             )
           : RefreshIndicator(
               onRefresh: _loadEarnings,
-              color: const Color(0xFF06d001),
-              backgroundColor: const Color(0xFF1a1a1a),
+              color: DriverUi.accent,
+              backgroundColor: DriverUi.surface,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: Padding(
@@ -115,7 +121,18 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Summary cards
+                      DriverBalancePanel(
+                        monthlyCompletedOrders:
+                            _earningsStats?.monthlyCompletedOrders ?? _completedOrders.length,
+                        totalCompletedOrders:
+                            _earningsStats?.totalCompletedOrders ?? _completedOrders.length,
+                        monthLabel: _earningsStats?.monthLabel ?? '',
+                        showHistory: _showHistory,
+                        onToggleHistory: () {
+                          setState(() => _showHistory = !_showHistory);
+                        },
+                      ),
+                      const SizedBox(height: 24),
                       Row(
                         children: [
                           Expanded(
@@ -146,38 +163,38 @@ class _EarningsScreenState extends State<EarningsScreen> {
                         isWide: true,
                       ),
                       const SizedBox(height: 32),
-
-                      // Recent completed orders
-                      const Text(
-                        'ЗАВЪРШЕНИ ПОРЪЧКИ',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF888888),
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      if (_completedOrders.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(32),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF111111),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFF1a1a1a)),
+                      if (_showHistory) ...[
+                        const Text(
+                          'ЗАВЪРШЕНИ ПОРЪЧКИ',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: DriverUi.muted,
+                            letterSpacing: 1,
                           ),
-                          child: const Center(
-                            child: Text(
-                              'Няма завършени поръчки',
-                              style: TextStyle(
-                                color: Color(0xFF888888),
-                                fontSize: 15,
+                        ),
+                        const SizedBox(height: 12),
+                        if (_completedOrders.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(32),
+                            decoration: BoxDecoration(
+                              color: DriverUi.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: DriverUi.border),
+                            ),
+                            child: const Center(
+                              child: Text(
+                                'Няма завършени поръчки',
+                                style: TextStyle(
+                                  color: DriverUi.muted,
+                                  fontSize: 15,
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                      else
-                        ..._completedOrders.map((order) => _buildOrderTile(order)),
+                          )
+                        else
+                          ..._completedOrders.map((order) => _buildOrderTile(order)),
+                      ],
                     ],
                   ),
                 ),

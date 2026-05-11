@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type FormEvent, type ReactNode } from "react";
 
 type OrderStatus =
   | "new"
@@ -484,7 +484,8 @@ export default function DispatcherDashboard() {
         setShowAddDriverModal(false);
         await fetchDrivers();
       } else {
-        alert("Възникна грешка при добавяне на шофьора");
+        const responseBody = await res.json().catch(() => null);
+        alert(responseBody?.error || "Възникна грешка при добавяне на шофьора");
       }
     } catch (err) {
       console.error("Failed to add driver:", err);
@@ -497,7 +498,7 @@ export default function DispatcherDashboard() {
   return (
     <main className="relative min-h-screen bg-[radial-gradient(circle_at_top,_#1e293b_0,_#0f172a_32%,_#e2e8f0_100%)] text-slate-900">
       <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.72)_35%,rgba(226,232,240,0.98)_100%)]" />
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+      <motionDispatchPageContainer>
         <header className="rounded-[1.75rem] border border-white/10 bg-slate-950/85 px-5 py-4 text-white shadow-2xl shadow-slate-950/30 backdrop-blur md:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
@@ -712,7 +713,303 @@ export default function DispatcherDashboard() {
             </div>
           </aside>
         </section>
-      </div>
+      </motionDispatchPageContainer>
+
+      {showAddDriverModal ? (
+        <motionAddDriverModal
+          addingDriver={addingDriver}
+          newDriverCapacity={newDriverCapacity}
+          newDriverEmail={newDriverEmail}
+          newDriverName={newDriverName}
+          newDriverPhone={newDriverPhone}
+          newDriverType={newDriverType}
+          onClose={() => setShowAddDriverModal(false)}
+          onSubmit={handleAddDriver}
+          setNewDriverCapacity={setNewDriverCapacity}
+          setNewDriverEmail={setNewDriverEmail}
+          setNewDriverName={setNewDriverName}
+          setNewDriverPhone={setNewDriverPhone}
+          setNewDriverType={setNewDriverType}
+        />
+      ) : null}
+
+      {showPasswordModal && generatedPassword ? (
+        <motionPasswordModal
+          generatedPassword={generatedPassword}
+          onClose={() => {
+            setShowPasswordModal(false);
+            setGeneratedPassword(null);
+          }}
+        />
+      ) : null}
+
+      {showAssignModal && selectedOrder ? (
+        <motionAssignDriverModal
+          eligibleDrivers={eligibleDrivers}
+          onAssign={handleAssignDriver}
+          onClose={() => {
+            setShowAssignModal(false);
+            setSelectedOrder(null);
+          }}
+          selectedOrder={selectedOrder}
+        />
+      ) : null}
     </main>
+  );
+}
+
+function motionDispatchPageContainer({ children }: { children: ReactNode }) {
+  return <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">{children}</div>;
+}
+
+function motionAddDriverModal({
+  addingDriver,
+  newDriverCapacity,
+  newDriverEmail,
+  newDriverName,
+  newDriverPhone,
+  newDriverType,
+  onClose,
+  onSubmit,
+  setNewDriverCapacity,
+  setNewDriverEmail,
+  setNewDriverName,
+  setNewDriverPhone,
+  setNewDriverType,
+}: {
+  addingDriver: boolean;
+  newDriverCapacity: string;
+  newDriverEmail: string;
+  newDriverName: string;
+  newDriverPhone: string;
+  newDriverType: string;
+  onClose: () => void;
+  onSubmit: (event: FormEvent) => void;
+  setNewDriverCapacity: (value: string) => void;
+  setNewDriverEmail: (value: string) => void;
+  setNewDriverName: (value: string) => void;
+  setNewDriverPhone: (value: string) => void;
+  setNewDriverType: (value: string) => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+      <motionAddDriverModalCard
+        addingDriver={addingDriver}
+        newDriverCapacity={newDriverCapacity}
+        newDriverEmail={newDriverEmail}
+        newDriverName={newDriverName}
+        newDriverPhone={newDriverPhone}
+        newDriverType={newDriverType}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        setNewDriverCapacity={setNewDriverCapacity}
+        setNewDriverEmail={setNewDriverEmail}
+        setNewDriverName={setNewDriverName}
+        setNewDriverPhone={setNewDriverPhone}
+        setNewDriverType={setNewDriverType}
+      />
+    </div>
+  );
+}
+
+function motionAddDriverModalCard(props: {
+  addingDriver: boolean;
+  newDriverCapacity: string;
+  newDriverEmail: string;
+  newDriverName: string;
+  newDriverPhone: string;
+  newDriverType: string;
+  onClose: () => void;
+  onSubmit: (event: FormEvent) => void;
+  setNewDriverCapacity: (value: string) => void;
+  setNewDriverEmail: (value: string) => void;
+  setNewDriverName: (value: string) => void;
+  setNewDriverPhone: (value: string) => void;
+  setNewDriverType: (value: string) => void;
+}) {
+  return (
+    <div className="w-full max-w-lg rounded-[1.5rem] border border-white/40 bg-white p-6 shadow-2xl">
+      <div className="flex items-start justify-between gap-4">
+        <motionAddDriverModalHeader />
+        <button
+          type="button"
+          onClick={props.onClose}
+          className="rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-500 hover:bg-slate-50"
+        >
+          Затвори
+        </button>
+      </div>
+
+      <form onSubmit={props.onSubmit} className="mt-5 space-y-4">
+        <label className="block text-sm font-medium text-slate-700">
+          Име
+          <input
+            value={props.newDriverName}
+            onChange={(event) => props.setNewDriverName(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900 outline-none ring-emerald-500 focus:ring-2"
+            required
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Телефон
+          <input
+            value={props.newDriverPhone}
+            onChange={(event) => props.setNewDriverPhone(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900 outline-none ring-emerald-500 focus:ring-2"
+            required
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Имейл
+          <input
+            type="email"
+            value={props.newDriverEmail}
+            onChange={(event) => props.setNewDriverEmail(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900 outline-none ring-emerald-500 focus:ring-2"
+            required
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Тип превозно средство
+          <select
+            value={props.newDriverType}
+            onChange={(event) => props.setNewDriverType(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900 outline-none ring-emerald-500 focus:ring-2"
+          >
+            <option value="TRUCK">Камион</option>
+            <option value="VAN">Бус</option>
+            <option value="TOW">Влекач</option>
+          </select>
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Товароносимост (т)
+          <input
+            type="number"
+            min="0"
+            value={props.newDriverCapacity}
+            onChange={(event) => props.setNewDriverCapacity(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900 outline-none ring-emerald-500 focus:ring-2"
+            placeholder="По избор"
+          />
+        </label>
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Отказ
+          </button>
+          <button
+            type="submit"
+            disabled={props.addingDriver}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {props.addingDriver ? "Добавяне..." : "Добави шофьор"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function motionAddDriverModalHeader() {
+  return (
+    <div>
+      <h2 className="text-xl font-semibold text-slate-900">Добави шофьор</h2>
+      <p className="mt-1 text-sm text-slate-500">Създава акаунт и профил за нов шофьор.</p>
+    </div>
+  );
+}
+
+function motionPasswordModal({
+  generatedPassword,
+  onClose,
+}: {
+  generatedPassword: string;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+      <div className="w-full max-w-md rounded-[1.5rem] border border-white/40 bg-white p-6 shadow-2xl">
+        <h2 className="text-xl font-semibold text-slate-900">Временна парола</h2>
+        <p className="mt-2 text-sm text-slate-500">
+          Предайте паролата на шофьора. При следващ вход може да я смени.
+        </p>
+        <motionPasswordValue generatedPassword={generatedPassword} />
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 w-full rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          Затвори
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function motionPasswordValue({ generatedPassword }: { generatedPassword: string }) {
+  return (
+    <div className="mt-4 rounded-xl bg-slate-950 px-4 py-3 text-center font-mono text-lg text-white">
+      {generatedPassword}
+    </div>
+  );
+}
+
+function motionAssignDriverModal({
+  eligibleDrivers,
+  onAssign,
+  onClose,
+  selectedOrder,
+}: {
+  eligibleDrivers: Driver[];
+  onAssign: (driverId: string) => void;
+  onClose: () => void;
+  selectedOrder: Order;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+      <div className="w-full max-w-lg rounded-[1.5rem] border border-white/40 bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">Назначи шофьор</h2>
+            <p className="mt-1 text-sm text-slate-500">{selectedOrder.pickup_address || "Без адрес"}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-500 hover:bg-slate-50"
+          >
+            Затвори
+          </button>
+        </div>
+        <div className="mt-4 space-y-3">
+          {eligibleDrivers.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+              Няма онлайн шофьори, които покриват товароносимостта на поръчката.
+            </div>
+          ) : (
+            eligibleDrivers.map((driver) => (
+              <button
+                key={driver.id}
+                type="button"
+                onClick={() => onAssign(driver.id)}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50"
+              >
+                <div>
+                  <div className="font-semibold text-slate-900">{driver.full_name}</div>
+                  <div className="text-sm text-slate-500">{driver.phone_number}</div>
+                  {driver.max_load_capacity ? (
+                    <div className="mt-1 text-xs text-slate-400">До {driver.max_load_capacity} т</div>
+                  ) : null}
+                </div>
+                <span className="text-sm font-semibold text-emerald-700">Назначи</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
