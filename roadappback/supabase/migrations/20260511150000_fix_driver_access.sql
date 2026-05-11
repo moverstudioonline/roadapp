@@ -1,4 +1,5 @@
 -- Align driver RLS with user_id-linked driver rows used by mobile/web clients.
+-- user_id may already exist as text in production; compare via text casts.
 
 alter table public.drivers
   add column if not exists user_id uuid references auth.users(id) on delete set null,
@@ -8,12 +9,13 @@ alter table public.drivers
 
 drop policy if exists "drivers_select_all_for_ops" on public.drivers;
 drop policy if exists "drivers_update_self_or_ops" on public.drivers;
+drop policy if exists "drivers_select_self_or_ops" on public.drivers;
 
 create policy "drivers_select_self_or_ops"
 on public.drivers for select
 using (
   public.current_role() in ('dispatcher', 'admin')
-  or user_id = auth.uid()
+  or user_id::text = auth.uid()::text
   or id = auth.uid()
 );
 
@@ -21,12 +23,12 @@ create policy "drivers_update_self_or_ops"
 on public.drivers for update
 using (
   public.current_role() in ('dispatcher', 'admin')
-  or user_id = auth.uid()
+  or user_id::text = auth.uid()::text
   or id = auth.uid()
 )
 with check (
   public.current_role() in ('dispatcher', 'admin')
-  or user_id = auth.uid()
+  or user_id::text = auth.uid()::text
   or id = auth.uid()
 );
 
@@ -40,7 +42,7 @@ using (
   or driver_id in (
     select d.id
     from public.drivers d
-    where d.user_id = auth.uid() or d.id = auth.uid()
+    where d.user_id::text = auth.uid()::text or d.id = auth.uid()
   )
   or public.current_role() in ('dispatcher', 'admin')
 );
@@ -51,7 +53,7 @@ using (
   driver_id in (
     select d.id
     from public.drivers d
-    where d.user_id = auth.uid() or d.id = auth.uid()
+    where d.user_id::text = auth.uid()::text or d.id = auth.uid()
   )
   or public.current_role() in ('dispatcher', 'admin')
 )
@@ -59,7 +61,7 @@ with check (
   driver_id in (
     select d.id
     from public.drivers d
-    where d.user_id = auth.uid() or d.id = auth.uid()
+    where d.user_id::text = auth.uid()::text or d.id = auth.uid()
   )
   or public.current_role() in ('dispatcher', 'admin')
 );
