@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -33,6 +33,10 @@ class LocationService extends ChangeNotifier {
   DateTime? _lastUploadAt;
   double? _lastUploadedLat;
   double? _lastUploadedLng;
+  bool _isMoving = false;
+  Timer? _uploadTimer;
+  double? _pendingLat;
+  double? _pendingLng;
 
   Future<void> startTracking(
     String driverId,
@@ -63,6 +67,12 @@ class LocationService extends ChangeNotifier {
   }
 
   Future<void> stopTracking() async {
+    _uploadTimer?.cancel();
+    _uploadTimer = null;
+    if (_pendingLat != null && _pendingLng != null) {
+      await _flushPendingUpload();
+    }
+
     _isTracking = false;
     _driverId = null;
     _status = DriverStatus.offline;
@@ -70,6 +80,11 @@ class LocationService extends ChangeNotifier {
     _lastUploadAt = null;
     _lastUploadedLat = null;
     _lastUploadedLng = null;
+    _isMoving = false;
+    _pendingLat = null;
+    _pendingLng = null;
+    _uploadTimer?.cancel();
+    _uploadTimer = null;
     notifyListeners();
 
     if (kIsWeb || !_engineReady) {
@@ -81,6 +96,22 @@ class LocationService extends ChangeNotifier {
 
   bool shouldTrack(DriverStatus status, bool hasActiveOrder) {
     return status != DriverStatus.offline;
+  }
+
+  Future<bool> ensureTrackingAccess() async {
+    if (kIsWeb) {
+      return false;
+    }
+
+    await _ensureEngine();
+    return _hasLocationPermission(
+      await bg.BackgroundGeolocation.requestPermission(),
+    );
+  }
+
+  bool _hasLocationPermission(int permission) {
+    return permission == bg.Config.AUTHORIZATION_STATUS_ALWAYS ||
+        permission == bg.Config.AUTHORIZATION_STATUS_WHEN_IN_USE;
   }
 
   Future<void> _ensureEngine() async {
@@ -99,15 +130,24 @@ class LocationService extends ChangeNotifier {
       bg.Config(
         reset: true,
         desiredAccuracy: bg.Config.DESIRED_ACCURACY_MEDIUM,
-        distanceFilter: 50,
+        distanceFilter: 75,
         stopOnTerminate: false,
-        startOnBoot: true,
+        startOnBoot: false,
         pausesLocationUpdatesAutomatically: true,
         heartbeatInterval: 60,
         preventSuspend: false,
         activityType: bg.Config.ACTIVITY_TYPE_AUTOMOTIVE_NAVIGATION,
-        foregroundService: true,
+        foregroundService: false,
         stopTimeout: 5,
+        locationAuthorizationRequest: 'Always',
+        backgroundPermissionRationale: bg.PermissionRationale(
+          title:
+              'Разреши достъп до локацията, докато приложението не е на преден план',
+          message:
+              'За да те виждат диспечерът и клиентът, Via Rector трябва да споделя GPS в реално време, дори когато екранът е изключен.',
+          positiveAction: 'Разреши винаги',
+          negativeAction: 'Не сега',
+        ),
         notification: bg.Notification(
           title: 'Avante',
           text: 'Споделяме местоположението за назначаване и проследяване.',
@@ -116,13 +156,6 @@ class LocationService extends ChangeNotifier {
         logLevel: kDebugMode ? bg.Config.LOG_LEVEL_VERBOSE : bg.Config.LOG_LEVEL_ERROR,
       ),
     );
-
-    final permission = await bg.BackgroundGeolocation.requestPermission();
-
-    if (permission != bg.Config.AUTHORIZATION_STATUS_ALWAYS &&
-        permission != bg.Config.AUTHORIZATION_STATUS_WHEN_IN_USE) {
-      debugPrint('[LocationService] location permission denied: $permission');
-    }
 
     _engineReady = true;
   }
@@ -133,15 +166,19 @@ class LocationService extends ChangeNotifier {
     }
 
     final rescueMode = _hasActiveOrder;
+    final desiredAccuracy = rescueMode
+        ? bg.Config.DESIRED_ACCURACY_HIGH
+        : _isMoving
+            ? bg.Config.DESIRED_ACCURACY_MEDIUM
+            : bg.Config.DESIRED_ACCURACY_LOW;
     await bg.BackgroundGeolocation.setConfig(
       bg.Config(
-        desiredAccuracy: rescueMode
-            ? bg.Config.DESIRED_ACCURACY_HIGH
-            : bg.Config.DESIRED_ACCURACY_MEDIUM,
-        distanceFilter: rescueMode ? 20 : 50,
+        desiredAccuracy: desiredAccuracy,
+        distanceFilter: rescueMode ? 20 : (_isMoving ? 50 : 100),
         heartbeatInterval: rescueMode ? 15 : 60,
         preventSuspend: rescueMode,
         pausesLocationUpdatesAutomatically: !rescueMode,
+        foregroundService: rescueMode,
         notification: bg.Notification(
           title: 'Avante',
           text: rescueMode
@@ -174,6 +211,8 @@ class LocationService extends ChangeNotifier {
     final lng = location.coords.longitude;
     final accuracy = location.coords.accuracy;
     final speed = location.coords.speed;
+    final wasMoving = _isMoving;
+    _isMoving = location.isMoving;
 
     if (!_isLocationUsable(lat, lng, accuracy, speed)) {
       return;
@@ -187,11 +226,42 @@ class LocationService extends ChangeNotifier {
     _currentLng = lng;
     notifyListeners();
 
-    final minInterval = _hasActiveOrder
-        ? const Duration(seconds: 5)
-        : const Duration(seconds: 30);
-    final now = DateTime.now();
-    if (_lastUploadAt != null && now.difference(_lastUploadAt!) < minInterval) {
+    if (wasMoving != _isMoving) {
+      unawaited(_applyTrackingProfile());
+    }
+
+    _queueUpload(lat, lng);
+  }
+
+  Duration _uploadDelay() {
+    if (_hasActiveOrder) {
+      return const Duration(seconds: 5);
+    }
+    if (_isMoving) {
+      return const Duration(seconds: 12);
+    }
+    return const Duration(seconds: 45);
+  }
+
+  void _queueUpload(double lat, double lng) {
+    _pendingLat = lat;
+    _pendingLng = lng;
+
+    if (_uploadTimer != null) {
+      return;
+    }
+
+    _uploadTimer = Timer(_uploadDelay(), () {
+      _uploadTimer = null;
+      unawaited(_flushPendingUpload());
+    });
+  }
+
+  Future<void> _flushPendingUpload() async {
+    final driverId = _driverId;
+    final lat = _pendingLat;
+    final lng = _pendingLng;
+    if (!_isTracking || driverId == null || lat == null || lng == null) {
       return;
     }
 
@@ -202,9 +272,11 @@ class LocationService extends ChangeNotifier {
         lng,
         status: _status,
       );
-      _lastUploadAt = now;
+      _lastUploadAt = DateTime.now();
       _lastUploadedLat = lat;
       _lastUploadedLng = lng;
+      _pendingLat = null;
+      _pendingLng = null;
     } catch (error) {
       debugPrint('[LocationService] upload failed: $error');
     }
@@ -257,6 +329,7 @@ class LocationService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _uploadTimer?.cancel();
     if (_listenersRegistered && !kIsWeb) {
       bg.BackgroundGeolocation.removeListeners();
     }

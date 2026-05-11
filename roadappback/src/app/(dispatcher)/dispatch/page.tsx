@@ -203,13 +203,28 @@ export default function DispatcherDashboard() {
     initialTabAppliedRef.current = true;
   }, [loadingOrders, orders]);
 
-  // Auto-refresh every 15 seconds
   useEffect(() => {
-    const interval = setInterval(() => {
+    const refresh = () => {
+      if (document.hidden) {
+        return;
+      }
       fetchOrders();
       fetchDrivers();
-    }, 15000);
-    return () => clearInterval(interval);
+    };
+
+    refresh();
+    const interval = setInterval(refresh, 25000);
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [fetchOrders]);
 
   // Filter orders by tab
@@ -541,7 +556,7 @@ export default function DispatcherDashboard() {
                 Активни: <span className="font-semibold text-white">{activeCount}</span>
               </div>
               <div className="rounded-full border border-white/10 bg-emerald-400/10 px-3 py-2 text-emerald-100">
-                Live refresh на 15 сек.
+                Live refresh на 25 сек.
               </div>
             </div>
           </div>

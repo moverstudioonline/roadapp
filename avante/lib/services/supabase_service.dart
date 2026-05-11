@@ -627,6 +627,8 @@ class SupabaseService {
     final queue = prefs.getStringList('pending_actions') ?? [];
     if (queue.isEmpty) return;
 
+    final remaining = <String>[];
+
     for (final actionJson in queue) {
       try {
         final action = jsonDecode(actionJson) as Map<String, dynamic>;
@@ -669,11 +671,15 @@ class SupabaseService {
             break;
         }
       } catch (_) {
-        // Skip failed actions, they'll be retried next time
+        remaining.add(actionJson);
       }
     }
 
-    await prefs.remove('pending_actions');
+    if (remaining.isEmpty) {
+      await prefs.remove('pending_actions');
+    } else {
+      await prefs.setStringList('pending_actions', remaining);
+    }
   }
 
   // ==================== MOCK DATA ====================

@@ -130,9 +130,28 @@ export default function TrackingPage() {
 
   useEffect(() => {
     const liveStatuses = new Set(["assigned", "in_progress", "on_route", "arrived"]);
-    const intervalMs = order?.live || (order && liveStatuses.has(order.status)) ? 4000 : 15000;
-    const interval = setInterval(fetchOrder, intervalMs);
-    return () => clearInterval(interval);
+    const intervalMs =
+      order?.live || (order && liveStatuses.has(order.status)) ? 6000 : 20000;
+    const refresh = () => {
+      if (document.hidden) {
+        return;
+      }
+      void fetchOrder();
+    };
+
+    refresh();
+    const interval = setInterval(refresh, intervalMs);
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        void fetchOrder();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [orderId, order?.status, order?.live]);
 
   if (loading) {
@@ -338,8 +357,8 @@ export default function TrackingPage() {
       <div style={{ padding: 16, textAlign: "center", color: "#6b7280", fontSize: 12 }}>
         <p>
           {order?.live
-            ? "Местоположението се обновява на всеки 4 секунди."
-            : "Страницата се обновява на всеки 15 секунди."}
+            ? "Местоположението се обновява на всеки 6 секунди."
+            : "Страницата се обновява на всеки 20 секунди."}
         </p>
       </div>
     </main>

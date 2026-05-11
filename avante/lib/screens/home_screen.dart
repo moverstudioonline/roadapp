@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import '../models/driver.dart';
 import '../models/driver_vehicle.dart';
@@ -40,11 +42,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _showEarningsHistory = false;
 
   Timer? _pollingTimer;
+  StreamSubscription<ConnectivityResult>? _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _connectivitySubscription =
+        Connectivity().onConnectivityChanged.listen((result) {
+      if (result != ConnectivityResult.none) {
+        unawaited(_supabase.syncPendingActions());
+        unawaited(_pollForNewOrders());
+      }
+    });
     _loadData();
     _startPolling();
   }
@@ -52,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(_supabase.syncPendingActions());
       _loadData();
       _startPolling();
     } else if (state == AppLifecycleState.paused) {
@@ -94,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isLoading = false;
       });
 
-      _updateLocationTracking();
+      await _syncLocationTracking();
     } catch (_) {
       setState(() {
         _isOffline = true;
@@ -103,12 +114,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Duration _pollInterval() {
+    if (_currentStatus == DriverStatus.offline) {
+      return Duration.zero;
+    }
+
+    final hasAssignedOrder = _orders.any(
+      (order) => order.status == OrderStatus.assigned,
+    );
+    if (hasAssignedOrder) {
+      return const Duration(seconds: 8);
+    }
+
+    return const Duration(seconds: 30);
+  }
+
   void _startPolling() {
     _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _scheduleNextPoll();
+  }
+
+  void _scheduleNextPoll() {
+    final interval = _pollInterval();
+    if (interval == Duration.zero) {
+      return;
+    }
+
+    _pollingTimer = Timer(interval, () async {
       if (_currentStatus == DriverStatus.online ||
           _currentStatus == DriverStatus.busy) {
-        _pollForNewOrders();
+        await _pollForNewOrders();
+      }
+      if (mounted) {
+        _scheduleNextPoll();
       }
     });
   }
@@ -130,6 +168,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _orders = orders;
         _isOffline = false;
       });
+      _startPolling();
+      await _syncLocationTracking();
 
       if (hasNewOrder && mounted) {
         final newOrder = orders.firstWhere(
@@ -234,12 +274,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onStatusChanged(DriverStatus status) async {
+    final previousStatus = _currentStatus;
     setState(() => _currentStatus = status);
     final driverId = _driver?.id;
     if (driverId == null) return;
 
+    if (_locationService.shouldTrack(status, _orders.isNotEmpty)) {
+      final granted = await _locationService.ensureTrackingAccess();
+      if (!granted) {
+        if (!mounted) return;
+        setState(() => _currentStatus = previousStatus);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Нужен е достъп до локацията. Разреши я от настройките на телефона и опитай отново.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     await _supabase.updateDriverStatus(driverId, status);
-    _updateLocationTracking();
+    await _syncLocationTracking();
   }
 
   Future<void> _selectVehicle(String vehicleId) async {
@@ -296,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _updateLocationTracking() {
+  Future<void> _syncLocationTracking() async {
     final hasActiveOrder = _orders.any(
       (order) =>
           order.status == OrderStatus.assigned ||
@@ -311,13 +368,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     if (_locationService.shouldTrack(_currentStatus, hasActiveOrder)) {
-      _locationService.startTracking(
+      final granted = await _locationService.ensureTrackingAccess();
+      if (!granted) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Локацията не е разрешена. Включи GPS и разреши достъп за Via Rector.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      await _locationService.startTracking(
         driverId,
         _currentStatus,
         hasActiveOrder: hasActiveOrder,
       );
     } else {
-      _locationService.stopTracking();
+      await _locationService.stopTracking();
     }
   }
 
@@ -325,6 +395,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
+    _connectivitySubscription?.cancel();
     super.dispose();
   }
 

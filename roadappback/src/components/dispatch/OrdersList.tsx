@@ -23,7 +23,7 @@ export type OrdersListProps = {
 export function OrdersList({
   statusFilter = "new",
   onSelectOrder,
-  refreshInterval = 5000,
+  refreshInterval = 10000,
 }: OrdersListProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);

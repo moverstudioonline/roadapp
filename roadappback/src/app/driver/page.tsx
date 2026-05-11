@@ -131,12 +131,27 @@ export default function DriverDashboardPage() {
     };
     void load();
 
-    const interval = setInterval(() => {
+    const refresh = () => {
+      if (document.hidden) {
+        return;
+      }
       void fetchActiveOrder();
       void fetchProfile();
-    }, 15000);
+    };
 
-    return () => clearInterval(interval);
+    refresh();
+    const interval = setInterval(refresh, 25000);
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   const handleLogout = async () => {

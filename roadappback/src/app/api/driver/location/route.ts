@@ -4,6 +4,11 @@ import {
   inferDriverLocationClientFromUserAgent,
   normalizeDriverLocationClient,
 } from "@/lib/driver/location";
+import {
+  pickLatestLocationPoint,
+  shouldPersistDriverLocationUpdate,
+  type DriverLocationPoint,
+} from "@/lib/driver/locationUpdates";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -13,6 +18,7 @@ export async function POST(request: Request) {
     status?: "online" | "offline" | "busy";
     source?: string;
     clear_tracking_source?: boolean;
+    points?: DriverLocationPoint[];
   };
 
   const supabase = await createServerSupabaseClient(request);
@@ -42,18 +48,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, driver: updated });
   }
 
-  const { lat, lng, status } = body;
+  const latestPoint = pickLatestLocationPoint(body.points, {
+    lat: body.lat,
+    lng: body.lng,
+  });
 
-  if (lat == null || lng == null) {
+  if (!latestPoint) {
     return NextResponse.json(
       { error: "lat and lng are required" },
       { status: 400 }
     );
   }
 
+  const { lat, lng } = latestPoint;
+  const { status } = body;
+
   const source =
     normalizeDriverLocationClient(body.source) ??
     inferDriverLocationClientFromUserAgent(request.headers.get("user-agent"));
+
+  const { data: existing, error: existingError } = await supabase
+    .from("drivers")
+    .select("id, status, current_lat, current_lng, last_seen_at, location_source")
+    .eq("id", access.driver.id)
+    .single();
+
+  if (existingError) {
+    return NextResponse.json({ error: existingError.message }, { status: 500 });
+  }
+
+  const shouldPersist = shouldPersistDriverLocationUpdate(existing, { lat, lng });
+  if (!shouldPersist) {
+    return NextResponse.json({ ok: true, driver: existing, skipped: true });
+  }
 
   const updateData: Record<string, unknown> = {
     current_lat: lat,
