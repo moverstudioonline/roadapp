@@ -26,7 +26,7 @@ export async function GET(
     const supabase = createServerSupabaseAdminClient();
     const { data: order, error: orderError } = await supabase
       .from("orders")
-      .select("id, status, driver_id, pickup_address, updated_at")
+      .select("id, status, driver_id, pickup_address, created_at")
       .eq("id", orderId)
       .maybeSingle();
 
@@ -70,7 +70,8 @@ export async function GET(
       orderId: order.id,
       status: order.status,
       pickup_address: order.pickup_address,
-      updated_at: order.updated_at,
+      created_at: order.created_at,
+      updated_at: order.created_at,
       live: LIVE_STATUSES.has(order.status),
       tracking_available: trackingAvailable,
       tracking_unavailable_reason:
