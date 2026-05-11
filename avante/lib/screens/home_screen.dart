@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/driver.dart';
 import '../models/order.dart';
 import '../models/enums.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
 import '../widgets/status_toggle.dart';
@@ -18,6 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   final LocationService _locationService = LocationService();
 
@@ -55,14 +57,22 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      _driver = await _supabase.getDriverProfile('mock_user_id');
+      final userId = _authService.userId;
+      if (userId == null) {
+        throw Exception('Missing authenticated driver session');
+      }
+
+      _driver = await _supabase.getDriverProfile(userId);
       if (_driver != null) {
         setState(() {
           _currentStatus = _driver!.status;
         });
       }
 
-      final orders = await _supabase.getActiveOrders('mock_driver_id');
+      final driverId = _driver?.id;
+      final orders = driverId == null
+          ? <Order>[]
+          : await _supabase.getActiveOrders(driverId);
       setState(() {
         _orders = orders;
         _isLoading = false;
@@ -80,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _startPolling() {
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (_currentStatus == DriverStatus.available ||
+      if (_currentStatus == DriverStatus.online ||
           _currentStatus == DriverStatus.busy) {
         _pollForNewOrders();
       }
@@ -89,7 +99,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _pollForNewOrders() async {
     try {
-      final orders = await _supabase.getActiveOrders('mock_driver_id');
+      final driverId = _driver?.id;
+      if (driverId == null) return;
+
+      final orders = await _supabase.getActiveOrders(driverId);
       final hasNewOrder = orders.any((o) =>
           o.status == OrderStatus.assigned &&
           !_orders.any((existing) => existing.id == o.id));
@@ -187,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _acceptOrder(Order order) async {
-    await _supabase.updateOrderStatus(order.id, OrderStatus.onRoute);
+    await _supabase.updateOrderStatus(order.id, OrderStatus.inProgress);
     await _loadData();
     if (mounted) {
       Navigator.push(
@@ -206,16 +219,21 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _onStatusChanged(DriverStatus status) async {
     setState(() => _currentStatus = status);
-    await _supabase.updateDriverStatus('mock_driver_id', status);
+    final driverId = _driver?.id;
+    if (driverId == null) return;
+
+    await _supabase.updateDriverStatus(driverId, status);
     _updateLocationTracking();
   }
 
   void _updateLocationTracking() {
     final hasActiveOrder = _orders.any((o) =>
-        o.status == OrderStatus.onRoute || o.status == OrderStatus.arrived);
+        o.status == OrderStatus.inProgress ||
+        o.status == OrderStatus.onRoute ||
+        o.status == OrderStatus.arrived);
 
     if (_locationService.shouldTrack(_currentStatus, hasActiveOrder)) {
-      _locationService.startTracking('mock_driver_id', _currentStatus);
+      _locationService.startTracking(_driver!.id, _currentStatus);
     } else {
       _locationService.stopTracking();
     }
@@ -606,6 +624,7 @@ class _HomeScreenState extends State<HomeScreen>
     switch (status) {
       case OrderStatus.assigned:
         return const Color(0xFF06d001);
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return const Color(0xFF0066ff);
       case OrderStatus.arrived:
@@ -621,6 +640,7 @@ class _HomeScreenState extends State<HomeScreen>
     switch (status) {
       case OrderStatus.assigned:
         return 'Нова';
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return 'В път';
       case OrderStatus.arrived:

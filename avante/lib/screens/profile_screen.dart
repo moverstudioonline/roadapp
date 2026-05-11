@@ -33,7 +33,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isLoading = true);
 
     try {
-      _driver = await _supabase.getDriverProfile('mock_user_id');
+      final userId = _authService.userId;
+      if (userId == null) {
+        throw Exception('Missing authenticated driver session');
+      }
+
+      _driver = await _supabase.getDriverProfile(userId);
+      final driverId = _driver?.id;
+      if (driverId == null) {
+        throw Exception('Driver profile not found');
+      }
 
       // Get today's completed orders
       final todayStart = DateTime(
@@ -42,7 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         DateTime.now().day,
       );
       final todayOrders = await _supabase.getCompletedOrders(
-        'mock_driver_id',
+        driverId,
         todayStart,
       );
 
@@ -53,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         1,
       );
       final monthOrders = await _supabase.getCompletedOrders(
-        'mock_driver_id',
+        driverId,
         monthStart,
       );
 

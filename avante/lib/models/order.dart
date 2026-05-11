@@ -34,12 +34,14 @@ class Order {
   factory Order.fromJson(Map<String, dynamic> json) => Order(
         id: json['id'] as String,
         driverId: json['driver_id'] as String,
-        status: _parseStatus(json['status'] as String?),
-        pickupAddress: json['pickup_address'] as String,
-        pickupLat: (json['pickup_lat'] as num).toDouble(),
-        pickupLng: (json['pickup_lng'] as num).toDouble(),
-        clientPhone: json['client_phone'] as String,
-        vehicleWeightKg: json['vehicle_weight_kg'] as int?,
+        status: OrderStatusApi.fromApi(json['status'] as String?),
+        pickupAddress: (json['pickup_address'] as String?) ?? '',
+        pickupLat: (json['pickup_lat'] as num?)?.toDouble() ?? 0,
+        pickupLng: (json['pickup_lng'] as num?)?.toDouble() ?? 0,
+        clientPhone: (json['client_phone'] as String?) ??
+            (json['phone'] as String?) ??
+            '',
+        vehicleWeightKg: (json['vehicle_weight_kg'] as num?)?.toInt(),
         notes: json['notes'] as String?,
         photoUrl: json['photo_url'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
@@ -52,7 +54,7 @@ class Order {
   Map<String, dynamic> toJson() => {
         'id': id,
         'driver_id': driverId,
-        'status': status.name,
+        'status': status.apiValue,
         'pickup_address': pickupAddress,
         'pickup_lat': pickupLat,
         'pickup_lng': pickupLng,
@@ -86,20 +88,4 @@ class Order {
         completedAt: completedAt ?? this.completedAt,
         cancelReason: cancelReason ?? this.cancelReason,
       );
-
-  static OrderStatus _parseStatus(String? value) {
-    if (value == null) return OrderStatus.assigned;
-    switch (value) {
-      case 'on_route':
-        return OrderStatus.onRoute;
-      case 'arrived':
-        return OrderStatus.arrived;
-      case 'completed':
-        return OrderStatus.completed;
-      case 'cancelled':
-        return OrderStatus.cancelled;
-      default:
-        return OrderStatus.assigned;
-    }
-  }
 }

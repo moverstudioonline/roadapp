@@ -48,7 +48,7 @@ class _StatusToggleState extends State<StatusToggle>
 
   Color _getStatusColor(DriverStatus status) {
     switch (status) {
-      case DriverStatus.available:
+      case DriverStatus.online:
         return const Color(0xFF06d001);
       case DriverStatus.busy:
         return const Color(0xFFf7a000);
@@ -59,7 +59,7 @@ class _StatusToggleState extends State<StatusToggle>
 
   Color _getGlowColor(DriverStatus status) {
     switch (status) {
-      case DriverStatus.available:
+      case DriverStatus.online:
         return const Color(0xFF06d001).withOpacity(0.3);
       case DriverStatus.busy:
         return const Color(0xFFf7a000).withOpacity(0.3);
@@ -70,7 +70,7 @@ class _StatusToggleState extends State<StatusToggle>
 
   String _getStatusLabel(DriverStatus status) {
     switch (status) {
-      case DriverStatus.available:
+      case DriverStatus.online:
         return 'Онлайн';
       case DriverStatus.busy:
         return 'Зает';
@@ -81,7 +81,7 @@ class _StatusToggleState extends State<StatusToggle>
 
   IconData _getStatusIcon(DriverStatus status) {
     switch (status) {
-      case DriverStatus.available:
+      case DriverStatus.online:
         return Icons.radio_button_checked;
       case DriverStatus.busy:
         return Icons.timelapse;
@@ -117,9 +117,9 @@ class _StatusToggleState extends State<StatusToggle>
                 color: const Color(0xFF06d001),
                 label: 'Онлайн',
                 description: 'Приемайте нови поръчки',
-                isActive: widget.currentStatus == DriverStatus.available,
+                isActive: widget.currentStatus == DriverStatus.online,
                 onTap: () {
-                  widget.onStatusChanged(DriverStatus.available);
+                  widget.onStatusChanged(DriverStatus.online);
                   Navigator.pop(context);
                 },
               ),
@@ -191,7 +191,7 @@ class _StatusToggleState extends State<StatusToggle>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // Pulsing dot for online status
-                if (widget.currentStatus == DriverStatus.available)
+                if (widget.currentStatus == DriverStatus.online)
                   _buildPulseDot(),
                 Icon(
                   _getStatusIcon(widget.currentStatus),

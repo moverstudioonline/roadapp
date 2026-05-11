@@ -143,7 +143,9 @@ class SupabaseService {
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         if (data.isNotEmpty) {
-          return Driver.fromJson(data[0]);
+          final driver = Driver.fromJson(data[0]);
+          await cacheDriver(driver);
+          return driver;
         }
       }
     } catch (e) {
@@ -164,7 +166,7 @@ class SupabaseService {
         Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
         headers: _headers,
         body: jsonEncode({
-          'status': status.name,
+          'status': status.apiValue,
           'updated_at': DateTime.now().toIso8601String(),
         }),
       );
@@ -173,7 +175,7 @@ class SupabaseService {
       await _queuePendingAction({
         'type': 'update_driver_status',
         'driver_id': driverId,
-        'status': status.name,
+        'status': status.apiValue,
       });
     }
   }
@@ -187,9 +189,9 @@ class SupabaseService {
         Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
         headers: _headers,
         body: jsonEncode({
-          'lat': lat,
-          'lng': lng,
-          'updated_at': DateTime.now().toIso8601String(),
+          'current_lat': lat,
+          'current_lng': lng,
+          'last_location_update': DateTime.now().toIso8601String(),
         }),
       );
     } catch (e) {
@@ -208,7 +210,7 @@ class SupabaseService {
     try {
       final response = await _client.get(
         Uri.parse(
-            '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=in.(assigned,on_route,arrived)&order=created_at.desc'),
+            '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=in.(assigned,in_progress,on_route,arrived)&order=created_at.desc'),
         headers: _headers,
       );
 
@@ -261,13 +263,13 @@ class SupabaseService {
       await _client.patch(
         Uri.parse('$_baseUrl/rest/v1/orders?id=eq.$orderId'),
         headers: _headers,
-        body: jsonEncode({'status': status.name}),
+        body: jsonEncode({'status': status.apiValue}),
       );
     } catch (e) {
       await _queuePendingAction({
         'type': 'update_order_status',
         'order_id': orderId,
-        'status': status.name,
+        'status': status.apiValue,
       });
     }
   }
@@ -407,13 +409,13 @@ class SupabaseService {
           case 'update_driver_status':
             await updateDriverStatus(
               action['driver_id'],
-              _parseDriverStatus(action['status']),
+              DriverStatusApi.fromApi(action['status'] as String?),
             );
             break;
           case 'update_order_status':
             await updateOrderStatus(
               action['order_id'],
-              _parseOrderStatus(action['status']),
+              OrderStatusApi.fromApi(action['status'] as String?),
             );
             break;
           case 'complete_order':
@@ -445,7 +447,7 @@ class SupabaseService {
       userId: '550e8400-e29b-41d4-a716-446655440001',
       fullName: 'Георги Димитров',
       phoneNumber: '+359888987654',
-      status: DriverStatus.available,
+      status: DriverStatus.online,
       lat: 42.6977,
       lng: 23.3219,
       rating: 4.8,
@@ -495,29 +497,4 @@ class SupabaseService {
     ];
   }
 
-  DriverStatus _parseDriverStatus(String value) {
-    switch (value) {
-      case 'available':
-        return DriverStatus.available;
-      case 'busy':
-        return DriverStatus.busy;
-      default:
-        return DriverStatus.offline;
-    }
-  }
-
-  OrderStatus _parseOrderStatus(String value) {
-    switch (value) {
-      case 'on_route':
-        return OrderStatus.onRoute;
-      case 'arrived':
-        return OrderStatus.arrived;
-      case 'completed':
-        return OrderStatus.completed;
-      case 'cancelled':
-        return OrderStatus.cancelled;
-      default:
-        return OrderStatus.assigned;
-    }
-  }
 }

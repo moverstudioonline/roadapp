@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/order.dart';
 import '../models/enums.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import 'active_order_screen.dart';
 
@@ -17,6 +18,7 @@ class _OrdersScreenState extends State<OrdersScreen>
   @override
   bool get wantKeepAlive => true;
 
+  final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   List<Order> _orders = [];
   bool _isLoading = true;
@@ -33,15 +35,33 @@ class _OrdersScreenState extends State<OrdersScreen>
   Future<void> _loadOrders() async {
     setState(() => _isLoading = true);
     try {
-      final orders = await _supabase.getActiveOrders('mock_driver_id');
+      final userId = _authService.userId;
+      if (userId == null) {
+        throw Exception('Missing authenticated driver session');
+      }
+
+      final driver = await _supabase.getDriverProfile(userId);
+      final driverId = driver?.id;
+      if (driverId == null) {
+        throw Exception('Driver profile not found');
+      }
+
+      final orders = await _supabase.getActiveOrders(driverId);
       setState(() {
         _orders = orders;
         _isOffline = false;
         _isLoading = false;
       });
     } catch (e) {
-      // Use cached orders
-      final cached = await _supabase.getActiveOrders('mock_driver_id');
+      final userId = _authService.userId;
+      List<Order> cached = [];
+      if (userId != null) {
+        final driver = await _supabase.getDriverProfile(userId);
+        if (driver != null) {
+          cached = await _supabase.getActiveOrders(driver.id);
+        }
+      }
+
       setState(() {
         _orders = cached;
         _isOffline = true;
@@ -55,6 +75,7 @@ class _OrdersScreenState extends State<OrdersScreen>
       case 'active':
         return _orders.where((o) =>
             o.status == OrderStatus.assigned ||
+            o.status == OrderStatus.inProgress ||
             o.status == OrderStatus.onRoute ||
             o.status == OrderStatus.arrived).toList();
       case 'completed':
@@ -333,6 +354,7 @@ class _OrdersScreenState extends State<OrdersScreen>
     switch (status) {
       case OrderStatus.assigned:
         return const Color(0xFF06d001);
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return const Color(0xFF0066ff);
       case OrderStatus.arrived:
@@ -348,6 +370,7 @@ class _OrdersScreenState extends State<OrdersScreen>
     switch (status) {
       case OrderStatus.assigned:
         return 'Нова';
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return 'В път';
       case OrderStatus.arrived:

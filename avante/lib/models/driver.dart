@@ -30,9 +30,11 @@ class Driver {
         userId: json['user_id'] as String,
         fullName: json['full_name'] as String,
         phoneNumber: json['phone_number'] as String,
-        status: _parseStatus(json['status'] as String?),
-        lat: (json['lat'] as num?)?.toDouble(),
-        lng: (json['lng'] as num?)?.toDouble(),
+        status: DriverStatusApi.fromApi(json['status'] as String?),
+        lat: (json['current_lat'] as num?)?.toDouble() ??
+            (json['lat'] as num?)?.toDouble(),
+        lng: (json['current_lng'] as num?)?.toDouble() ??
+            (json['lng'] as num?)?.toDouble(),
         rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -43,23 +45,11 @@ class Driver {
         'user_id': userId,
         'full_name': fullName,
         'phone_number': phoneNumber,
-        'status': status.name,
-        'lat': lat,
-        'lng': lng,
+        'status': status.apiValue,
+        'current_lat': lat,
+        'current_lng': lng,
         'rating': rating,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
       };
-
-  static DriverStatus _parseStatus(String? value) {
-    if (value == null) return DriverStatus.offline;
-    switch (value) {
-      case 'available':
-        return DriverStatus.available;
-      case 'busy':
-        return DriverStatus.busy;
-      default:
-        return DriverStatus.offline;
-    }
-  }
 }

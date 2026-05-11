@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/order.dart';
 import '../models/enums.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 
 class EarningsScreen extends StatefulWidget {
@@ -11,6 +12,7 @@ class EarningsScreen extends StatefulWidget {
 }
 
 class _EarningsScreenState extends State<EarningsScreen> {
+  final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   List<Order> _completedOrders = [];
   bool _isLoading = true;
@@ -28,13 +30,24 @@ class _EarningsScreenState extends State<EarningsScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final userId = _authService.userId;
+      if (userId == null) {
+        throw Exception('Missing authenticated driver session');
+      }
+
+      final driver = await _supabase.getDriverProfile(userId);
+      final driverId = driver?.id;
+      if (driverId == null) {
+        throw Exception('Driver profile not found');
+      }
+
       // Get completed orders for different periods
       final now = DateTime.now();
       
       // Today
       final todayStart = DateTime(now.year, now.month, now.day);
       final todayOrders = await _supabase.getCompletedOrders(
-        'mock_driver_id',
+        driverId,
         todayStart,
       );
 
@@ -42,14 +55,14 @@ class _EarningsScreenState extends State<EarningsScreen> {
       final weekStart = now.subtract(Duration(days: now.weekday - 1));
       final weekStartMidnight = DateTime(weekStart.year, weekStart.month, weekStart.day);
       final weekOrders = await _supabase.getCompletedOrders(
-        'mock_driver_id',
+        driverId,
         weekStartMidnight,
       );
 
       // This month
       final monthStart = DateTime(now.year, now.month, 1);
       final monthOrders = await _supabase.getCompletedOrders(
-        'mock_driver_id',
+        driverId,
         monthStart,
       );
 

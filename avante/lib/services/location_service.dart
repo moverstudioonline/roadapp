@@ -75,7 +75,7 @@ class LocationService extends ChangeNotifier {
   // Check if tracking should be active based on status and orders
   bool shouldTrack(DriverStatus status, bool hasActiveOrder) {
     if (status == DriverStatus.offline) return false;
-    if (status == DriverStatus.available && !hasActiveOrder) return false;
+    if (status == DriverStatus.online && !hasActiveOrder) return false;
     return true;
   }
 

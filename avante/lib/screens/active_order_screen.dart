@@ -560,7 +560,7 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
               width: double.infinity,
               height: 56,
               child: ElevatedButton.icon(
-                onPressed: () => _updateOrderStatus(OrderStatus.onRoute),
+                onPressed: () => _updateOrderStatus(OrderStatus.inProgress),
                 icon: const Icon(Icons.local_shipping),
                 label: const Text(
                   'В движение',
@@ -617,6 +617,7 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
           ],
         );
 
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return Column(
           children: [
@@ -763,6 +764,7 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
     switch (status) {
       case OrderStatus.assigned:
         return const Color(0xFF06d001);
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return const Color(0xFF0066ff);
       case OrderStatus.arrived:
@@ -778,6 +780,7 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
     switch (status) {
       case OrderStatus.assigned:
         return 'Нова';
+      case OrderStatus.inProgress:
       case OrderStatus.onRoute:
         return 'В път';
       case OrderStatus.arrived:
