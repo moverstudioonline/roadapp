@@ -58,7 +58,14 @@ const DRIVER_STATUS_COLORS: Record<string, string> = {
   offline: "bg-gray-100 text-gray-800",
 };
 
-const ACTIVE_ORDER_STATUSES = ["assigned", "in_progress"] as const;
+const ACTIVE_ORDER_STATUSES = [
+  "new",
+  "assigned",
+  "accepted",
+  "in_progress",
+  "on_route",
+  "arrived",
+] as const;
 
 function isActiveOrderStatus(status: string) {
   return ACTIVE_ORDER_STATUSES.includes(status as (typeof ACTIVE_ORDER_STATUSES)[number]);
