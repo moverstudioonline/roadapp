@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { suggestDrivers } from "@/lib/dispatch/suggest";
+import { ensureCustomerProfile } from "@/lib/profiles/ensure-customer";
 
 type CreateOrderBody = {
   lat?: number | string;
@@ -63,42 +64,16 @@ export async function POST(req: Request) {
       );
     }
 
-    let { data: customerProfile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("id", auth.data.user.id)
-      .maybeSingle();
+    const profileResult = await ensureCustomerProfile(
+      auth.data.user.id,
+      phone?.trim() || auth.data.user.phone || ""
+    );
 
-    if (profileError) {
-      return NextResponse.json({ error: profileError.message }, { status: 500 });
-    }
-
-    if (!customerProfile) {
-      const orderPhone = phone?.trim();
-      if (!orderPhone || orderPhone.length < 6) {
-        return NextResponse.json(
-          { error: "Phone is required to create a customer profile" },
-          { status: 400 }
-        );
-      }
-
-      const { error: createProfileError } = await supabaseAdmin
-        .from("profiles")
-        .upsert(
-          {
-            id: auth.data.user.id,
-            role: "customer",
-            phone: orderPhone,
-            full_name: null,
-          },
-          { onConflict: "id" }
-        );
-
-      if (createProfileError) {
-        return NextResponse.json({ error: createProfileError.message }, { status: 400 });
-      }
-
-      customerProfile = { id: auth.data.user.id };
+    if ("error" in profileResult) {
+      return NextResponse.json(
+        { error: profileResult.error },
+        { status: profileResult.status }
+      );
     }
 
     // Create order
