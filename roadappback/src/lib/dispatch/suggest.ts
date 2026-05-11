@@ -1,4 +1,4 @@
-import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type DriverCandidate = {
   driverId: string;
@@ -45,11 +45,10 @@ function haversineDistance(
 export async function suggestDrivers(
   input: SuggestDriversInput
 ): Promise<DriverCandidate[]> {
-  const supabase = await createServerSupabaseAdminClient();
   const limit = input.limit ?? 3;
 
   // Build query for online drivers (only drivers table columns)
-  let query = supabase
+  let query = supabaseAdmin
     .from("drivers")
     .select(`
       id,

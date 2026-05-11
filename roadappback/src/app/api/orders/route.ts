@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { suggestDrivers } from "@/lib/dispatch/suggest";
 
 type CreateOrderBody = {
@@ -37,6 +38,14 @@ export async function POST(req: Request) {
 
     const pickupLatNum = lat != null ? Number(lat) : null;
     const pickupLngNum = lng != null ? Number(lng) : null;
+    const vehicleWeightKg =
+      body.vehicle_weight_kg != null ? Number(body.vehicle_weight_kg) : null;
+    const vehicleWeightTons =
+      vehicle_weight_tons != null
+        ? Number(vehicle_weight_tons)
+        : vehicleWeightKg != null
+          ? vehicleWeightKg / 1000
+          : null;
 
     if (pickupLatNum == null || isNaN(pickupLatNum) || pickupLngNum == null || isNaN(pickupLngNum)) {
       return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
@@ -83,7 +92,8 @@ export async function POST(req: Request) {
       auto_detected_lat: auto_detected_lat != null ? Number(auto_detected_lat) : null,
       auto_detected_lng: auto_detected_lng != null ? Number(auto_detected_lng) : null,
       location_manually_adjusted: location_manually_adjusted === true,
-      vehicle_weight_tons: vehicle_weight_tons != null ? Number(vehicle_weight_tons) : null,
+      vehicle_weight_kg: vehicleWeightKg,
+      vehicle_weight_tons: vehicleWeightTons,
       status: 'new',
     };
 
@@ -118,12 +128,12 @@ export async function POST(req: Request) {
       console.log('[orders] Calling suggestDrivers with', {
         pickupLat: pickupLatNum,
         pickupLng: pickupLngNum,
-        vehicleWeightKg: body.vehicle_weight_kg ?? null,
+        vehicleWeightKg,
       });
       const candidates = await suggestDrivers({
         pickupLat: pickupLatNum,
         pickupLng: pickupLngNum,
-        vehicleWeightKg: body.vehicle_weight_kg ?? null,
+        vehicleWeightKg,
         limit: 5
       });
       console.log('[orders] suggestDrivers returned', candidates?.length, 'candidates');
@@ -133,16 +143,16 @@ export async function POST(req: Request) {
         let autoAssignSucceeded = false;
 
         // Race condition check: verify driver is still online and has no active orders
-        const { data: driverCheck } = await supabase
+        const { data: driverCheck } = await supabaseAdmin
           .from('drivers')
           .select('status')
           .eq('id', selected.driverId)
-          .single();
+          .maybeSingle();
 
         // If driver is online, fetch their active orders separately (no join)
         let activeOrders: Array<{ id: string; status: string }> = [];
         if (driverCheck && driverCheck.status === 'online') {
-            const { data: driverOrders } = await supabase
+            const { data: driverOrders } = await supabaseAdmin
             .from('orders')
             .select('id, status')
             .eq('driver_id', selected.driverId)
@@ -152,13 +162,13 @@ export async function POST(req: Request) {
 
         if (driverCheck && activeOrders.length === 0) {
           // Driver is online, assign them and mark driver as busy
-          const { data: updatedOrder, error: updateError } = await supabase
+          const { data: updatedOrder, error: updateError } = await supabaseAdmin
             .from('orders')
             .update({ driver_id: selected.driverId, status: 'assigned' })
             .eq('id', createdOrder.id)
             .eq('status', 'new') // Only assign if order is still new (another safety check)
             .select('*')
-            .single();
+            .maybeSingle();
 
           if (updateError || !updatedOrder) {
             console.error('[orders] auto-assign order update error', updateError);
@@ -166,23 +176,25 @@ export async function POST(req: Request) {
             console.log('ORDER DB UPDATED', updatedOrder);
 
             // Mark driver as busy to prevent double booking
-            const { data: busyDriver, error: driverBusyError } = await supabase
+            const { data: busyDriver, error: driverBusyError } = await supabaseAdmin
               .from('drivers')
               .update({ status: 'busy' })
               .eq('id', selected.driverId)
+              .eq('status', 'online')
               .select('id, status')
-              .single();
+              .maybeSingle();
 
             if (driverBusyError || !busyDriver) {
               console.error('[orders] auto-assign driver busy update error', driverBusyError);
 
               // Attempt to roll back the order so we do not leave a half-assigned state.
-              const { error: rollbackError } = await supabase
+              const { error: rollbackError } = await supabaseAdmin
                 .from('orders')
                 .update({ driver_id: null, status: 'new' })
                 .eq('id', createdOrder.id)
-                .select('*')
-                .single();
+                .eq('status', 'assigned')
+                .select('id')
+                .maybeSingle();
 
               if (rollbackError) {
                 console.error('[orders] auto-assign rollback error', rollbackError);
@@ -199,13 +211,25 @@ export async function POST(req: Request) {
         }
       }
     } catch (err) {
-      // Silent fail - driver assignment is optional
+      console.error('[orders] auto-assign failed (non-blocking)', err);
     }
 
     // Return the created order (or updated order if assigned)
-    const { data: finalOrder } = await supabase.from('orders').select('*').eq('id', createdOrder.id).single();
+    const { data: finalOrder, error: finalOrderError } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', createdOrder.id)
+      .maybeSingle();
 
-    return NextResponse.json({ ok: true, order: finalOrder, assignedDriver });
+    if (finalOrderError) {
+      console.error('[orders] final order fetch error', finalOrderError);
+    }
+
+    return NextResponse.json({
+      ok: true,
+      order: finalOrder ?? createdOrder,
+      assignedDriver,
+    });
 
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
