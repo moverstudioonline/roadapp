@@ -98,7 +98,9 @@ export default function DriverPreviewPage() {
         onComplete={() => setOrder(null)}
       />
       <DriverBalanceCard
-        balance={78.5}
+        monthlyCompletedOrders={2}
+        totalCompletedOrders={12}
+        monthLabel="май 2026 г."
         earnings={mockEarnings}
         showHistory={showHistory}
         onToggleHistory={() => setShowHistory((current) => !current)}

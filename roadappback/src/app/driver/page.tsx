@@ -42,7 +42,9 @@ export default function DriverDashboardPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [earnings, setEarnings] = useState<Earning[]>([]);
-  const [balance, setBalance] = useState(0);
+  const [monthlyCompletedOrders, setMonthlyCompletedOrders] = useState(0);
+  const [totalCompletedOrders, setTotalCompletedOrders] = useState(0);
+  const [monthLabel, setMonthLabel] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [vehicles, setVehicles] = useState<DriverVehicle[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
@@ -102,9 +104,18 @@ export default function DriverDashboardPage() {
     try {
       const res = await fetch("/api/driver/earnings");
       if (res.ok) {
-        const data = (await res.json()) as { earnings?: Earning[]; balance?: number };
+        const data = (await res.json()) as {
+          earnings?: Earning[];
+          stats?: {
+            monthlyCompletedOrders?: number;
+            totalCompletedOrders?: number;
+            monthLabel?: string;
+          };
+        };
         setEarnings(data.earnings || []);
-        setBalance(data.balance || 0);
+        setMonthlyCompletedOrders(data.stats?.monthlyCompletedOrders || 0);
+        setTotalCompletedOrders(data.stats?.totalCompletedOrders || 0);
+        setMonthLabel(data.stats?.monthLabel || "");
       }
     } catch (err) {
       console.error("Failed to fetch earnings:", err);
@@ -297,7 +308,9 @@ export default function DriverDashboardPage() {
         }
       />
       <DriverBalanceCard
-        balance={balance}
+        monthlyCompletedOrders={monthlyCompletedOrders}
+        totalCompletedOrders={totalCompletedOrders}
+        monthLabel={monthLabel}
         earnings={earnings}
         showHistory={showHistory}
         onToggleHistory={() => setShowHistory((current) => !current)}

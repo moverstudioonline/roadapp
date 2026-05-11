@@ -1,51 +1,84 @@
 import { NextResponse } from "next/server";
+import { getDriverForUser } from "@/lib/driver/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET() {
+function getCalendarMonthWindow(reference = new Date()) {
+  const monthStart = new Date(reference.getFullYear(), reference.getMonth(), 1);
+  const monthEnd = new Date(reference.getFullYear(), reference.getMonth() + 1, 1);
+
+  return {
+    monthStart: monthStart.toISOString(),
+    monthEnd: monthEnd.toISOString(),
+    monthLabel: monthStart.toLocaleDateString("bg-BG", {
+      month: "long",
+      year: "numeric",
+    }),
+  };
+}
+
+export async function GET(request: Request) {
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createServerSupabaseClient(request);
     const auth = await supabase.auth.getUser();
 
     if (!auth.data.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get driver's earnings history with order details
-    const { data: earnings, error: earningsError } = await supabase
-      .from("driver_earnings")
-      .select(`
+    const driver = await getDriverForUser(supabase, auth.data.user.id);
+    if (!driver) {
+      return NextResponse.json({ error: "Driver not found" }, { status: 404 });
+    }
+
+    const { monthStart, monthEnd, monthLabel } = getCalendarMonthWindow();
+
+    const [
+      { count: monthlyCompletedOrders, error: monthlyError },
+      { count: totalCompletedOrders, error: totalError },
+      { data: earnings, error: earningsError },
+    ] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("driver_id", driver.id)
+        .eq("status", "completed")
+        .gte("completed_at", monthStart)
+        .lt("completed_at", monthEnd),
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("driver_id", driver.id)
+        .eq("status", "completed"),
+      supabase
+        .from("driver_earnings")
+        .select(
+          `
         *,
         order:orders!inner(id, pickup_address, completed_at, price_estimate)
-      `)
-      .eq("driver_id", auth.data.user.id)
-      .order("completed_at", { ascending: false });
+      `
+        )
+        .eq("driver_id", driver.id)
+        .order("completed_at", { ascending: false }),
+    ]);
+
+    if (monthlyError) {
+      return NextResponse.json({ error: monthlyError.message }, { status: 500 });
+    }
+
+    if (totalError) {
+      return NextResponse.json({ error: totalError.message }, { status: 500 });
+    }
 
     if (earningsError) {
       console.error("[driver/earnings] fetch error", earningsError);
-      return NextResponse.json({ error: earningsError.message }, { status: 500 });
     }
-
-    // Get driver balance
-    const { data: driver, error: driverError } = await supabase
-      .from("drivers")
-      .select("id, balance, status")
-      .eq("id", auth.data.user.id)
-      .single();
-
-    if (driverError) {
-      console.error("[driver/earnings] driver fetch error", driverError);
-    }
-
-    // Calculate stats
-    const totalEarnings = earnings?.reduce((sum, e) => sum + (e.amount || 0), 0) || 0;
-    const completedOrders = earnings?.length || 0;
 
     return NextResponse.json({
       earnings: earnings || [],
-      balance: driver?.balance || 0,
       stats: {
-        totalEarnings,
-        completedOrders,
+        monthlyCompletedOrders: monthlyCompletedOrders || 0,
+        totalCompletedOrders: totalCompletedOrders || 0,
+        monthLabel,
       },
     });
   } catch (err) {
