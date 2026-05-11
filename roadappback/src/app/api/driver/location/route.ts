@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireLinkedDriver } from "@/lib/driver/access";
+import {
+  inferDriverLocationSourceFromUserAgent,
+  normalizeDriverLocationSource,
+} from "@/lib/driver/location";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -7,16 +11,9 @@ export async function POST(request: Request) {
     lat?: number;
     lng?: number;
     status?: "online" | "offline" | "busy";
+    source?: string;
+    clear_tracking_source?: boolean;
   };
-
-  const { lat, lng, status } = body;
-
-  if (lat == null || lng == null) {
-    return NextResponse.json(
-      { error: "lat and lng are required" },
-      { status: 400 }
-    );
-  }
 
   const supabase = await createServerSupabaseClient(request);
   const auth = await supabase.auth.getUser();
@@ -30,6 +27,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
+  if (body.clear_tracking_source === true) {
+    const { data: updated, error } = await supabase
+      .from("drivers")
+      .update({ location_source: null })
+      .eq("id", access.driver.id)
+      .select("id, status, current_lat, current_lng, last_seen_at, location_source")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, driver: updated });
+  }
+
+  const { lat, lng, status } = body;
+
+  if (lat == null || lng == null) {
+    return NextResponse.json(
+      { error: "lat and lng are required" },
+      { status: 400 }
+    );
+  }
+
+  const source =
+    normalizeDriverLocationSource(body.source) ??
+    inferDriverLocationSourceFromUserAgent(request.headers.get("user-agent"));
+
   const updateData: Record<string, unknown> = {
     current_lat: lat,
     current_lng: lng,
@@ -40,11 +65,15 @@ export async function POST(request: Request) {
     updateData.status = status;
   }
 
+  if (source) {
+    updateData.location_source = source;
+  }
+
   const { data: updated, error } = await supabase
     .from("drivers")
     .update(updateData)
     .eq("id", access.driver.id)
-    .select("id, status, current_lat, current_lng, last_seen_at")
+    .select("id, status, current_lat, current_lng, last_seen_at, location_source")
     .single();
 
   if (error) {

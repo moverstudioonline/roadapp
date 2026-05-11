@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  isDriverLiveTrackingAvailable,
+  normalizeDriverLocationSource,
+} from "@/lib/driver/location";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
 const LIVE_STATUSES = new Set([
@@ -46,7 +50,7 @@ export async function GET(
     const { data: driver, error: driverError } = await supabase
       .from("drivers")
       .select(
-        "id, full_name, phone_number, vehicle_type, current_lat, current_lng, last_seen_at, status"
+        "id, full_name, phone_number, vehicle_type, current_lat, current_lng, last_seen_at, status, location_source"
       )
       .eq("id", order.driver_id)
       .maybeSingle();
@@ -55,13 +59,30 @@ export async function GET(
       return NextResponse.json({ error: driverError.message }, { status: 500 });
     }
 
+    const locationSource = normalizeDriverLocationSource(driver?.location_source);
+    const trackingAvailable = isDriverLiveTrackingAvailable(
+      locationSource,
+      driver?.current_lat,
+      driver?.current_lng
+    );
+
     return NextResponse.json({
       orderId: order.id,
       status: order.status,
       pickup_address: order.pickup_address,
       updated_at: order.updated_at,
       live: LIVE_STATUSES.has(order.status),
-      driver,
+      tracking_available: trackingAvailable,
+      tracking_unavailable_reason:
+        driver && locationSource === "desktop"
+          ? "Проследяването не е налично при избрания шофьор."
+          : null,
+      driver: driver
+        ? {
+            ...driver,
+            location_source: locationSource,
+          }
+        : null,
     });
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });

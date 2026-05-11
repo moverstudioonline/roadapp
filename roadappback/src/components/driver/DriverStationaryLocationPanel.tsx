@@ -106,12 +106,26 @@ async function saveStationaryLocation(coords: Coordinates, presence: DriverPrese
       lat: coords.lat,
       lng: coords.lng,
       status: presence,
+      source: "desktop",
     }),
   });
 
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new Error(body?.error || "Неуспешно запазване на локацията.");
+  }
+}
+
+async function clearStationaryTrackingSource() {
+  const res = await fetch("/api/driver/location", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clear_tracking_source: true }),
+  });
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || "Неуспешно изчистване на източника на локацията.");
   }
 }
 
@@ -138,11 +152,25 @@ export function DriverStationaryLocationPanel({
     setError(null);
 
     if (!nextEnabled) {
-      writeStoredPreference(false);
-      writeStoredCoordinates(null);
-      setEnabled(false);
-      setSavedCoords(null);
-      setMessage("Стационарната локация е изключена.");
+      setSyncing(true);
+
+      try {
+        await clearStationaryTrackingSource();
+        writeStoredPreference(false);
+        writeStoredCoordinates(null);
+        setEnabled(false);
+        setSavedCoords(null);
+        setMessage("Стационарната локация е изключена.");
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Възникна грешка при изключване на стационарната локация."
+        );
+      } finally {
+        setSyncing(false);
+      }
+
       return;
     }
 

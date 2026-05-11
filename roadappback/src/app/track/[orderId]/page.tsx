@@ -45,8 +45,11 @@ type OrderData = {
     current_lng: number | null;
     last_seen_at?: string | null;
     status?: string | null;
+    location_source?: "desktop" | "mobile" | null;
   };
   live?: boolean;
+  tracking_available?: boolean;
+  tracking_unavailable_reason?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -108,6 +111,8 @@ export default function TrackingPage() {
         created_at: data.created_at ?? data.updated_at,
         updated_at: data.updated_at ?? new Date().toISOString(),
         live: data.live,
+        tracking_available: data.tracking_available,
+        tracking_unavailable_reason: data.tracking_unavailable_reason,
       });
       setLastUpdate(new Date());
       setError(null);
@@ -279,7 +284,20 @@ export default function TrackingPage() {
       )}
 
       {/* Map */}
-      {order.driver?.current_lat && order.driver?.current_lng && (
+      {order.driver && order.tracking_available === false ? (
+        <div style={{ padding: 16, background: "#fff7ed", marginBottom: 16, marginLeft: 16, marginRight: 16, borderRadius: 8, border: "1px solid #fdba74" }}>
+          <h2 style={{ margin: "0 0 8px 0", fontSize: 16, fontWeight: 600, color: "#9a3412" }}>
+            Проследяване на шофьора
+          </h2>
+          <p style={{ margin: 0, color: "#9a3412", lineHeight: 1.5 }}>
+            {order.tracking_unavailable_reason ??
+              "Проследяването не е налично при избрания шофьор."}
+          </p>
+        </div>
+      ) : null}
+      {order.tracking_available !== false &&
+      order.driver?.current_lat &&
+      order.driver?.current_lng ? (
         <div style={{ flex: 1, padding: 16, background: "white", marginBottom: 16, marginLeft: 16, marginRight: 16, borderRadius: 8, border: "1px solid #e5e7eb", minHeight: 300 }}>
           <h2 style={{ margin: "0 0 12px 0", fontSize: 16, fontWeight: 600 }}>Местоположение на шофьора</h2>
           <div style={{ height: 300, borderRadius: 8, overflow: "hidden", border: "1px solid #e5e7eb" }}>
@@ -289,7 +307,7 @@ export default function TrackingPage() {
             />
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Order Details */}
       <div style={{ padding: 16, background: "white", marginBottom: 16, marginLeft: 16, marginRight: 16, borderRadius: 8, border: "1px solid #e5e7eb" }}>
