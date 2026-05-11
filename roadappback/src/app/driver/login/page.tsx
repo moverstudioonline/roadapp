@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function DriverLoginPage() {
   const router = useRouter();
-  const supabase = createClient();
+  const supabaseConfigured = isSupabaseConfigured();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,20 +18,27 @@ export default function DriverLoginPage() {
     setLoading(true);
 
     try {
+      if (!supabaseConfigured) {
+        setError("Липсва локална Supabase конфигурация. Проверете roadappback/.env.local.");
+        return;
+      }
+
+      const supabase = createClient();
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (signInError || !data.user) {
-        setError("Грешен имейл или парола");
-        setLoading(false);
+        setError(signInError?.message || "Грешен имейл или парола");
         return;
       }
 
+      router.refresh();
       router.push("/driver");
     } catch (err) {
-      setError("Възникна грешка при вход");
+      setError(err instanceof Error ? err.message : "Възникна грешка при вход");
+    } finally {
       setLoading(false);
     }
   };
@@ -45,6 +52,12 @@ export default function DriverLoginPage() {
             <h1 className="text-3xl font-black tracking-tight text-white">Вход за шофьори</h1>
             <p className="mt-2 text-sm text-slate-300">Влезте с вашия имейл и парола</p>
           </div>
+
+          {!supabaseConfigured ? (
+            <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+              Липсва Supabase конфигурация. Стартирайте dev сървъра от `roadappback` с попълнен `.env.local`.
+            </div>
+          ) : null}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
