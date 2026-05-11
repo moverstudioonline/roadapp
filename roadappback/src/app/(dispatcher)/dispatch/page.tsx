@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 type OrderStatus =
   | "new"
@@ -105,6 +105,28 @@ export default function DispatcherDashboard() {
   const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [fetchOrdersError, setFetchOrdersError] = useState<string | null>(null);
+  const initialTabAppliedRef = useRef(false);
+
+  const applyUpdatedOrderToState = useCallback((updatedOrder: Partial<Order> & { id: string }) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === updatedOrder.id ? { ...order, ...updatedOrder } : order
+      )
+    );
+  }, []);
+
+  const patchOrder = useCallback(async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/admin/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
+
+    const responseBody = await res.json().catch(() => null);
+    return { res, responseBody };
+  }, []);
 
   // Fetch orders
   const fetchOrders = useCallback(async () => {
@@ -119,9 +141,16 @@ export default function DispatcherDashboard() {
         console.log("[DEBUG] fetchOrders - Statuses:", ordersArray.map((o: Order) => ({ id: o.id.slice(0, 8), status: o.status, driver_id: o.driver_id })));
         
         setOrders(ordersArray);
+        setFetchOrdersError(null);
+      } else {
+        const responseBody = await res.json().catch(() => null);
+        const errorMsg = responseBody?.error || "Неуспешно зареждане на поръчките";
+        setFetchOrdersError(errorMsg);
+        console.error("[dispatcher] fetchOrders error:", errorMsg);
       }
     } catch (err) {
       console.error("Failed to fetch orders:", err);
+      setFetchOrdersError("Възникна грешка при зареждане на поръчките");
     } finally {
       setLoadingOrders(false);
     }
@@ -160,6 +189,19 @@ export default function DispatcherDashboard() {
     fetchOrders();
     fetchDrivers();
   }, [fetchOrders, fetchDrivers]);
+
+  useEffect(() => {
+    if (loadingOrders || initialTabAppliedRef.current) return;
+
+    const newCount = orders.filter((o) => normalizeOrderStatus(o.status) === "new").length;
+    const activeCount = orders.filter((o) => isActiveOrderStatus(o.status)).length;
+
+    if (newCount === 0 && activeCount > 0) {
+      setSelectedTab("active");
+    }
+
+    initialTabAppliedRef.current = true;
+  }, [loadingOrders, orders]);
 
   // Auto-refresh every 15 seconds
   useEffect(() => {
@@ -218,17 +260,11 @@ export default function DispatcherDashboard() {
         driverId,
       });
 
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: selectedOrder.id,
-          driverId,
-          status: "assigned", // IMPORTANT: Set status to assigned when assigning driver
-        }),
+      const { res, responseBody } = await patchOrder({
+        orderId: selectedOrder.id,
+        driverId,
+        status: "assigned",
       });
-
-      const responseBody = await res.json().catch(() => null);
       console.log("[dispatcher] assign response", {
         ok: res.ok,
         status: res.status,
@@ -237,10 +273,13 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
+        if (responseBody?.order) {
+          applyUpdatedOrderToState(responseBody.order);
+        }
         setShowAssignModal(false);
         setSelectedOrder(null);
-        await fetchOrders();
-        await fetchDrivers();
+        setSelectedTab("active");
+        await Promise.all([fetchOrders(), fetchDrivers()]);
       } else {
         alert(responseBody?.error || "Възникна грешка при назначаване на шофьор");
       }
@@ -300,16 +339,10 @@ export default function DispatcherDashboard() {
     try {
       console.log("[dispatcher] cancel clicked", { orderId });
 
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId,
-          status: "cancelled",
-        }),
+      const { res, responseBody } = await patchOrder({
+        orderId,
+        status: "cancelled",
       });
-
-      const responseBody = await res.json().catch(() => null);
       console.log("[dispatcher] cancel response", {
         ok: res.ok,
         status: res.status,
@@ -317,6 +350,9 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
+        if (responseBody?.order) {
+          applyUpdatedOrderToState(responseBody.order);
+        }
         setActionSuccess("Поръчката е успешно отменена");
         setTimeout(() => setActionSuccess(null), 3000);
         await Promise.all([fetchOrders(), fetchDrivers()]);
@@ -342,16 +378,10 @@ export default function DispatcherDashboard() {
     try {
       console.log("[dispatcher] complete clicked", { orderId });
 
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId,
-          status: "completed",
-        }),
+      const { res, responseBody } = await patchOrder({
+        orderId,
+        status: "completed",
       });
-
-      const responseBody = await res.json().catch(() => null);
       console.log("[dispatcher] complete response", {
         ok: res.ok,
         status: res.status,
@@ -359,8 +389,12 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
+        if (responseBody?.order) {
+          applyUpdatedOrderToState(responseBody.order);
+        }
         setActionSuccess("Поръчката е успешно завършена");
         setTimeout(() => setActionSuccess(null), 3000);
+        setSelectedTab("completed");
         await Promise.all([fetchOrders(), fetchDrivers()]);
       } else {
         const errorMsg = responseBody?.error || "Неуспешно завършване на поръчката";
@@ -384,16 +418,10 @@ export default function DispatcherDashboard() {
     try {
       console.log("[dispatcher] transfer clicked", { orderId });
 
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId,
-          transferToNextNearest: true,
-        }),
+      const { res, responseBody } = await patchOrder({
+        orderId,
+        transferToNextNearest: true,
       });
-
-      const responseBody = await res.json().catch(() => null);
       console.log("[dispatcher] transfer response", {
         ok: res.ok,
         status: res.status,
@@ -401,6 +429,9 @@ export default function DispatcherDashboard() {
       });
 
       if (res.ok) {
+        if (responseBody?.order) {
+          applyUpdatedOrderToState(responseBody.order);
+        }
         setActionSuccess("Поръчката е успешно прехвърлена");
         setTimeout(() => setActionSuccess(null), 3000);
         await Promise.all([fetchOrders(), fetchDrivers()]);
@@ -526,6 +557,11 @@ export default function DispatcherDashboard() {
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
           <div className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.14)] backdrop-blur md:p-6">
+            {fetchOrdersError && (
+              <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {fetchOrdersError}
+              </div>
+            )}
             {actionError && (
               <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
                 {actionError}

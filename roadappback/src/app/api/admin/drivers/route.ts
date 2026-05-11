@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+};
+
 export async function GET() {
   try {
     const supabase = await createServerSupabaseAdminClient();
@@ -14,7 +21,7 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(drivers);
+    return NextResponse.json(drivers, { headers: NO_STORE_HEADERS });
   } catch (err) {
     return NextResponse.json(
       { error: String(err) },

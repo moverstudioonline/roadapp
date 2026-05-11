@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+};
+
+function jsonResponse(body: unknown, init?: ResponseInit) {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 type OrderRow = {
   id: string;
   driver_id: string | null;
@@ -52,7 +69,7 @@ export async function GET() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return jsonResponse({ error: error.message }, { status: 500 });
     }
 
     // Вземи driver данните отделно за поръчките с driver_id
@@ -78,11 +95,11 @@ export async function GET() {
       driver: o.driver_id ? driversMap[o.driver_id] ?? null : null,
     }));
 
-    return NextResponse.json(ordersWithDrivers);
+    return jsonResponse(ordersWithDrivers, { headers: NO_STORE_HEADERS });
   } catch (err) {
-    return NextResponse.json(
+    return jsonResponse(
       { error: String(err) },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -100,9 +117,9 @@ export async function PATCH(request: Request) {
     const { orderId, driverId, status, transferToNextNearest } = body;
 
     if (!orderId) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: "orderId is required" },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -114,11 +131,11 @@ export async function PATCH(request: Request) {
 
     if (existingOrderError) {
       console.error("[admin/orders] fetch existing order error", existingOrderError);
-      return NextResponse.json({ error: existingOrderError.message }, { status: 500 });
+      return jsonResponse({ error: existingOrderError.message }, { status: 500 });
     }
 
     if (!existingOrder) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: "Поръчката не е намерена" },
         { status: 404 }
       );
@@ -129,7 +146,7 @@ export async function PATCH(request: Request) {
 
     if (currentStatus === "completed" || currentStatus === "cancelled") {
       if (requestedStatus === currentStatus) {
-        return NextResponse.json({ ok: true, order: existingOrder, noop: true });
+        return jsonResponse({ ok: true, order: existingOrder, noop: true });
       }
 
       console.error("[admin/orders] rejected closed order patch", {
@@ -139,7 +156,7 @@ export async function PATCH(request: Request) {
         transferToNextNearest,
       });
 
-      return NextResponse.json(
+      return jsonResponse(
         { error: "Поръчката е приключена" },
         { status: 400 }
       );
@@ -153,7 +170,7 @@ export async function PATCH(request: Request) {
       });
 
       if (!existingOrder.driver_id) {
-        return NextResponse.json(
+        return jsonResponse(
           { error: "Поръчката не е зачислена към шофьор" },
           { status: 400 }
         );
@@ -163,7 +180,7 @@ export async function PATCH(request: Request) {
       const pickupLng = Number(existingOrder.pickup_lng);
 
       if (isNaN(pickupLat) || isNaN(pickupLng)) {
-        return NextResponse.json(
+        return jsonResponse(
           { error: "Липсват валидни координати за поръчката" },
           { status: 400 }
         );
@@ -182,7 +199,7 @@ export async function PATCH(request: Request) {
         .eq("status", "online");
 
       if (driversError) {
-        return NextResponse.json({ error: driversError.message }, { status: 500 });
+        return jsonResponse({ error: driversError.message }, { status: 500 });
       }
 
       const candidates = (onlineDrivers || [])
@@ -208,7 +225,7 @@ export async function PATCH(request: Request) {
         .sort((a, b) => a.distanceKm - b.distanceKm);
 
       if (candidates.length === 0) {
-        return NextResponse.json(
+        return jsonResponse(
           { error: "Няма подходящ наличен шофьор за прехвърляне" },
           { status: 404 }
         );
@@ -225,7 +242,7 @@ export async function PATCH(request: Request) {
 
       if (transferError) {
         console.error("[admin/orders] transfer order update error", transferError);
-        return NextResponse.json({ error: transferError.message }, { status: 500 });
+        return jsonResponse({ error: transferError.message }, { status: 500 });
       }
 
       console.log("ORDER UPDATED", updatedOrder);
@@ -239,7 +256,7 @@ export async function PATCH(request: Request) {
 
       if (oldDriverError) {
         console.error("[admin/orders] old driver release error", oldDriverError);
-        return NextResponse.json({ error: oldDriverError.message }, { status: 500 });
+        return jsonResponse({ error: oldDriverError.message }, { status: 500 });
       }
 
       console.log("DRIVER UPDATED", oldDriverResult);
@@ -253,7 +270,7 @@ export async function PATCH(request: Request) {
 
       if (newDriverError) {
         console.error("[admin/orders] new driver busy error", newDriverError);
-        return NextResponse.json({ error: newDriverError.message }, { status: 500 });
+        return jsonResponse({ error: newDriverError.message }, { status: 500 });
       }
 
       console.log("DRIVER UPDATED", newDriverResult);
@@ -266,7 +283,7 @@ export async function PATCH(request: Request) {
 
       if (finalOrderStateError) {
         console.error("[admin/orders] final transfer order state error", finalOrderStateError);
-        return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+        return jsonResponse({ error: finalOrderStateError.message }, { status: 500 });
       }
 
       const { data: finalOldDriverState, error: finalOldDriverStateError } = await supabase
@@ -277,7 +294,7 @@ export async function PATCH(request: Request) {
 
       if (finalOldDriverStateError) {
         console.error("[admin/orders] final old driver state error", finalOldDriverStateError);
-        return NextResponse.json({ error: finalOldDriverStateError.message }, { status: 500 });
+        return jsonResponse({ error: finalOldDriverStateError.message }, { status: 500 });
       }
 
       const { data: finalNewDriverState, error: finalNewDriverStateError } = await supabase
@@ -288,7 +305,7 @@ export async function PATCH(request: Request) {
 
       if (finalNewDriverStateError) {
         console.error("[admin/orders] final new driver state error", finalNewDriverStateError);
-        return NextResponse.json({ error: finalNewDriverStateError.message }, { status: 500 });
+        return jsonResponse({ error: finalNewDriverStateError.message }, { status: 500 });
       }
 
       console.log("FINAL DB STATE", {
@@ -297,7 +314,7 @@ export async function PATCH(request: Request) {
         newDriver: finalNewDriverState,
       });
 
-      return NextResponse.json({
+      return jsonResponse({
         ok: true,
         order: updatedOrder,
         transferredToDriverId: nextDriver.id,
@@ -318,7 +335,7 @@ export async function PATCH(request: Request) {
     }
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: "No fields to update" },
         { status: 400 }
       );
@@ -333,7 +350,7 @@ export async function PATCH(request: Request) {
 
     if (error) {
       console.error("[admin/orders] update order error", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return jsonResponse({ error: error.message }, { status: 500 });
     }
 
     console.log("ORDER UPDATED", updatedOrder);
@@ -347,7 +364,7 @@ export async function PATCH(request: Request) {
 
       if (releaseError) {
         console.error("[admin/orders] release driver error", releaseError);
-        return NextResponse.json({ error: releaseError.message }, { status: 500 });
+        return jsonResponse({ error: releaseError.message }, { status: 500 });
       }
 
       // STEP 2: Earnings — optional, never blocks
@@ -379,7 +396,7 @@ export async function PATCH(request: Request) {
 
         if (oldDriverError) {
           console.error("[admin/orders] old driver release error", oldDriverError);
-          return NextResponse.json({ error: oldDriverError.message }, { status: 500 });
+          return jsonResponse({ error: oldDriverError.message }, { status: 500 });
         }
 
         console.log("DRIVER UPDATED", oldDriverResult);
@@ -393,7 +410,7 @@ export async function PATCH(request: Request) {
 
       if (newDriverError) {
         console.error("[admin/orders] new driver busy error", newDriverError);
-        return NextResponse.json({ error: newDriverError.message }, { status: 500 });
+        return jsonResponse({ error: newDriverError.message }, { status: 500 });
       }
 
       console.log("DRIVER UPDATED", newDriverResult);
@@ -407,7 +424,7 @@ export async function PATCH(request: Request) {
 
     if (finalOrderStateError) {
       console.error("[admin/orders] final order state error", finalOrderStateError);
-      return NextResponse.json({ error: finalOrderStateError.message }, { status: 500 });
+      return jsonResponse({ error: finalOrderStateError.message }, { status: 500 });
     }
 
     const { data: finalDriverState, error: finalDriverStateError } = existingOrder.driver_id
@@ -420,7 +437,7 @@ export async function PATCH(request: Request) {
 
     if (finalDriverStateError) {
       console.error("[admin/orders] final driver state error", finalDriverStateError);
-      return NextResponse.json({ error: finalDriverStateError.message }, { status: 500 });
+      return jsonResponse({ error: finalDriverStateError.message }, { status: 500 });
     }
 
     console.log("FINAL DB STATE", {
@@ -428,9 +445,9 @@ export async function PATCH(request: Request) {
       driver: finalDriverState,
     });
 
-    return NextResponse.json({ ok: true, order: updatedOrder });
+    return jsonResponse({ ok: true, order: updatedOrder });
   } catch (err) {
-    return NextResponse.json(
+    return jsonResponse(
       { error: String(err) },
       { status: 500 }
     );
