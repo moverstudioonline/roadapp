@@ -1,8 +1,15 @@
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
 
 type EnsureCustomerProfileResult =
   | { profileId: string }
   | { error: string; status: number };
+
+type PostgrestErrorLike = {
+  code?: string | null;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+};
 
 function normalizeCustomerPhone(phone: string): string {
   const cleaned = phone.replace(/\s+/g, "").replace(/[^\d+]/g, "");
@@ -28,6 +35,42 @@ function getPhoneVariants(phone: string): string[] {
   return [...variants];
 }
 
+function isUniqueViolation(error: PostgrestErrorLike): boolean {
+  const message = error.message?.toLowerCase() ?? "";
+  return (
+    error.code === "23505" ||
+    message.includes("duplicate key") ||
+    message.includes("unique constraint")
+  );
+}
+
+function isForeignKeyViolation(error: PostgrestErrorLike): boolean {
+  const message = error.message?.toLowerCase() ?? "";
+  return error.code === "23503" || message.includes("foreign key");
+}
+
+function mapProfileCreateError(error: PostgrestErrorLike): EnsureCustomerProfileResult {
+  if (isUniqueViolation(error)) {
+    return {
+      error:
+        "Този телефон вече е свързан с друг акаунт. Моля, влезте с този телефон.",
+      status: 409,
+    };
+  }
+
+  if (isForeignKeyViolation(error)) {
+    return {
+      error: "Сесията е невалидна. Опреснете страницата и опитайте отново.",
+      status: 401,
+    };
+  }
+
+  return {
+    error: error.message || "Неуспешно създаване на клиентски профил",
+    status: 400,
+  };
+}
+
 export async function ensureCustomerProfile(
   userId: string,
   phone: string
@@ -41,6 +84,17 @@ export async function ensureCustomerProfile(
   }
 
   const normalizedPhone = normalizeCustomerPhone(phone) || phoneVariants[0];
+  const supabaseAdmin = await createServerSupabaseAdminClient();
+
+  const { data: authUser, error: authUserError } =
+    await supabaseAdmin.auth.admin.getUserById(userId);
+
+  if (authUserError || !authUser.user) {
+    return {
+      error: "Сесията е невалидна. Опреснете страницата и опитайте отново.",
+      status: 401,
+    };
+  }
 
   const { data: profileById, error: profileByIdError } = await supabaseAdmin
     .from("profiles")
@@ -81,20 +135,26 @@ export async function ensureCustomerProfile(
 
   const { data: createdProfile, error: createProfileError } = await supabaseAdmin
     .from("profiles")
-    .upsert(
-      {
-        id: userId,
-        role: "customer",
-        phone: normalizedPhone,
-        full_name: null,
-      },
-      { onConflict: "id" }
-    )
+    .insert({
+      id: userId,
+      role: "customer",
+      phone: normalizedPhone,
+      full_name: "",
+    })
     .select("id")
     .single();
 
   if (createProfileError) {
-    if (createProfileError.code === "23505") {
+    console.error("[profiles] create customer profile failed", {
+      userId,
+      phone: normalizedPhone,
+      code: createProfileError.code,
+      message: createProfileError.message,
+      details: createProfileError.details,
+      hint: createProfileError.hint,
+    });
+
+    if (isUniqueViolation(createProfileError)) {
       const { data: racedProfileById } = await supabaseAdmin
         .from("profiles")
         .select("id")
@@ -125,7 +185,7 @@ export async function ensureCustomerProfile(
       }
     }
 
-    return { error: createProfileError.message, status: 400 };
+    return mapProfileCreateError(createProfileError);
   }
 
   return { profileId: createdProfile.id };

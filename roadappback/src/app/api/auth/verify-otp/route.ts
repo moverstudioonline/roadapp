@@ -27,7 +27,7 @@ export async function POST(request: Request) {
           id: data.user.id,
           role: "customer",
           phone: body.phone,
-          full_name: null,
+          full_name: "",
         },
         { onConflict: "id" }
       );
