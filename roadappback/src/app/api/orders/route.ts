@@ -130,6 +130,7 @@ export async function POST(req: Request) {
 
       if (candidates && candidates.length > 0) {
         const selected = candidates[0];
+        let autoAssignSucceeded = false;
 
         // Race condition check: verify driver is still online and has no active orders
         const { data: driverCheck } = await supabase
@@ -161,45 +162,40 @@ export async function POST(req: Request) {
 
           if (updateError || !updatedOrder) {
             console.error('[orders] auto-assign order update error', updateError);
-            return NextResponse.json(
-              { error: updateError?.message || 'Failed to persist auto-assigned order' },
-              { status: 500 }
-            );
-          }
+          } else {
+            console.log('ORDER DB UPDATED', updatedOrder);
 
-          console.log('ORDER DB UPDATED', updatedOrder);
-
-          // Mark driver as busy to prevent double booking
-          const { data: busyDriver, error: driverBusyError } = await supabase
-            .from('drivers')
-            .update({ status: 'busy' })
-            .eq('id', selected.driverId)
-            .select('id, status')
-            .single();
-
-          if (driverBusyError || !busyDriver) {
-            console.error('[orders] auto-assign driver busy update error', driverBusyError);
-
-            // Attempt to roll back the order so we do not leave a half-assigned state.
-            const { error: rollbackError } = await supabase
-              .from('orders')
-              .update({ driver_id: null, status: 'new' })
-              .eq('id', createdOrder.id)
-              .select('*')
+            // Mark driver as busy to prevent double booking
+            const { data: busyDriver, error: driverBusyError } = await supabase
+              .from('drivers')
+              .update({ status: 'busy' })
+              .eq('id', selected.driverId)
+              .select('id, status')
               .single();
 
-            if (rollbackError) {
-              console.error('[orders] auto-assign rollback error', rollbackError);
-            }
+            if (driverBusyError || !busyDriver) {
+              console.error('[orders] auto-assign driver busy update error', driverBusyError);
 
-            return NextResponse.json(
-              { error: driverBusyError?.message || 'Failed to persist assigned driver status' },
-              { status: 500 }
-            );
+              // Attempt to roll back the order so we do not leave a half-assigned state.
+              const { error: rollbackError } = await supabase
+                .from('orders')
+                .update({ driver_id: null, status: 'new' })
+                .eq('id', createdOrder.id)
+                .select('*')
+                .single();
+
+              if (rollbackError) {
+                console.error('[orders] auto-assign rollback error', rollbackError);
+              }
+            } else {
+              console.log('DRIVER DB UPDATED', busyDriver);
+              autoAssignSucceeded = true;
+            }
           }
 
-          console.log('DRIVER DB UPDATED', busyDriver);
-          assignedDriver = selected;
+          if (autoAssignSucceeded) {
+            assignedDriver = selected;
+          }
         }
       }
     } catch (err) {
