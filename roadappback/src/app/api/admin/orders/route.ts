@@ -106,12 +106,16 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Вземи текущата поръчка
-    const { data: existingOrder } = await supabase
+    const { data: existingOrder, error: existingOrderError } = await supabase
       .from("orders")
-      .select("id, driver_id, status, pickup_lat, pickup_lng, vehicle_weight_kg, vehicle_weight_tons, price_estimate, completed_at")
+      .select("*")
       .eq("id", orderId)
-      .single();
+      .maybeSingle();
+
+    if (existingOrderError) {
+      console.error("[admin/orders] fetch existing order error", existingOrderError);
+      return NextResponse.json({ error: existingOrderError.message }, { status: 500 });
+    }
 
     if (!existingOrder) {
       return NextResponse.json(
@@ -120,8 +124,21 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Не позволявай промяна на вече завършени/анулирани
-    if (["completed", "cancelled"].includes(existingOrder.status)) {
+    const currentStatus = String(existingOrder.status ?? "").toLowerCase();
+    const requestedStatus = status ? String(status).toLowerCase() : undefined;
+
+    if (currentStatus === "completed" || currentStatus === "cancelled") {
+      if (requestedStatus === currentStatus) {
+        return NextResponse.json({ ok: true, order: existingOrder, noop: true });
+      }
+
+      console.error("[admin/orders] rejected closed order patch", {
+        orderId,
+        currentStatus,
+        requestedStatus,
+        transferToNextNearest,
+      });
+
       return NextResponse.json(
         { error: "Поръчката е приключена" },
         { status: 400 }
@@ -292,11 +309,11 @@ export async function PATCH(request: Request) {
       driver_id?: string | null;
       completed_at?: string;
     } = {};
-    if (status !== undefined) updateData.status = status;
+    if (requestedStatus !== undefined) updateData.status = requestedStatus;
     if (driverId !== undefined) updateData.driver_id = driverId;
 
     // Set completed_at when marking as completed
-    if (status === "completed") {
+    if (requestedStatus === "completed") {
       updateData.completed_at = new Date().toISOString();
     }
 
@@ -321,7 +338,7 @@ export async function PATCH(request: Request) {
 
     console.log("ORDER UPDATED", updatedOrder);
 
-    if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
+    if (["cancelled", "completed"].includes(String(requestedStatus)) && existingOrder.driver_id) {
       // STEP 1: Release driver FIRST — always
       const { error: releaseError } = await supabase
         .from("drivers")
@@ -334,7 +351,7 @@ export async function PATCH(request: Request) {
       }
 
       // STEP 2: Earnings — optional, never blocks
-      if (status === "completed") {
+      if (requestedStatus === "completed") {
         try {
           const earningAmount = existingOrder.price_estimate || 0;
           await supabase.from("driver_earnings").upsert({

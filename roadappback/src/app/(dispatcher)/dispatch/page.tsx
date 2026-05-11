@@ -67,8 +67,19 @@ const ACTIVE_ORDER_STATUSES = [
   "arrived",
 ] as const;
 
+function normalizeOrderStatus(status: string) {
+  return status.trim().toLowerCase();
+}
+
 function isActiveOrderStatus(status: string) {
-  return ACTIVE_ORDER_STATUSES.includes(status as (typeof ACTIVE_ORDER_STATUSES)[number]);
+  return ACTIVE_ORDER_STATUSES.includes(
+    normalizeOrderStatus(status) as (typeof ACTIVE_ORDER_STATUSES)[number]
+  );
+}
+
+function isTerminalOrderStatus(status: string) {
+  const normalized = normalizeOrderStatus(status);
+  return normalized === "completed" || normalized === "cancelled";
 }
 
 export default function DispatcherDashboard() {
@@ -161,7 +172,7 @@ export default function DispatcherDashboard() {
 
   // Filter orders by tab
   const filteredOrders = orders.filter((order) => {
-    if (selectedTab === "new") return order.status === "new";
+    if (selectedTab === "new") return normalizeOrderStatus(order.status) === "new";
     if (selectedTab === "active") {
       const isActive = isActiveOrderStatus(order.status);
       if (!isActive) {
@@ -169,7 +180,7 @@ export default function DispatcherDashboard() {
       }
       return isActive;
     }
-    if (selectedTab === "completed") return order.status === "completed";
+    if (selectedTab === "completed") return normalizeOrderStatus(order.status) === "completed";
     return true;
   });
 
@@ -186,9 +197,9 @@ export default function DispatcherDashboard() {
     return Number(driver.max_load_capacity) * 1000 >= (selectedOrder.vehicle_weight_kg ?? 0);
   });
 
-  const newCount = orders.filter((o) => o.status === "new").length;
+  const newCount = orders.filter((o) => normalizeOrderStatus(o.status) === "new").length;
   const activeCount = orders.filter((o) => isActiveOrderStatus(o.status)).length;
-  const doneCount = orders.filter((o) => o.status === "completed").length;
+  const doneCount = orders.filter((o) => normalizeOrderStatus(o.status) === "completed").length;
 
   const tabItems = [
     { id: "new", label: "Нови", count: newCount, accent: "from-amber-500 to-orange-600" },
@@ -582,8 +593,7 @@ export default function DispatcherDashboard() {
                         )}
                       </div>
 
-                      {/* Три ясни бутона за всяка поръчка с шофьор */}
-                      {order.driver_id ? (
+                      {!isTerminalOrderStatus(order.status) && order.driver_id ? (
                         <div className="grid grid-cols-3 gap-2">
                           <button
                             onClick={() => handleCancelOrder(order.id)}
@@ -607,8 +617,7 @@ export default function DispatcherDashboard() {
                             {transferringOrderId === order.id ? "Прехв..." : "Прехвърляне"}
                           </button>
                         </div>
-                      ) : (
-                        /* За поръчки без шофьор - само Анулиране и Завършена (без Прехвърляне) */
+                      ) : !isTerminalOrderStatus(order.status) ? (
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => handleCancelOrder(order.id)}
@@ -625,7 +634,7 @@ export default function DispatcherDashboard() {
                             {completingOrderId === order.id ? "Зав..." : "Завършена"}
                           </button>
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   </article>
                 ))}
