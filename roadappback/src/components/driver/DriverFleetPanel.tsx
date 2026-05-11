@@ -23,7 +23,26 @@ export function DriverFleetPanel({
   const [capacityKg, setCapacityKg] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+  const [selectError, setSelectError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  const handleSelect = async (vehicleId: string) => {
+    if (vehicleId === activeVehicleId) {
+      return;
+    }
+
+    setSelectError(null);
+    setSelectingId(vehicleId);
+
+    try {
+      await onSelect(vehicleId);
+    } catch (error) {
+      setSelectError(error instanceof Error ? error.message : "Възникна грешка при избор на автомобил.");
+    } finally {
+      setSelectingId(null);
+    }
+  };
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -71,6 +90,8 @@ export function DriverFleetPanel({
         Избери активен автомобил от списъка. Нов камион се добавя от бутона по-долу.
       </p>
 
+      {selectError ? <div className="mt-4 text-sm text-red-300">{selectError}</div> : null}
+
       <div className="mt-5 space-y-3">
         {vehicles.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/10 px-4 py-4 text-sm text-slate-500">
@@ -79,20 +100,36 @@ export function DriverFleetPanel({
         ) : (
           vehicles.map((vehicle) => {
             const selected = vehicle.id === activeVehicleId;
+            const isSelecting = selectingId === vehicle.id;
 
             return (
               <button
                 key={vehicle.id}
                 type="button"
-                disabled={disabled || submitting}
-                onClick={() => void onSelect(vehicle.id)}
+                disabled={disabled || submitting || Boolean(selectingId)}
+                onClick={() => void handleSelect(vehicle.id)}
                 className={`w-full rounded-2xl border px-4 py-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   selected
                     ? "border-[#06d001]/40 bg-[#06d001]/10"
                     : "border-white/10 bg-black/20 hover:border-white/20"
                 }`}
               >
-                <motionCardVehicleRow selected={selected} vehicle={vehicle} />
+                <div className="flex items-start justify-between gap-3">
+                  <motionCardVehicleSummary vehicle={vehicle} />
+                  {selected ? (
+                    <span className="rounded-full border border-[#06d001]/30 px-2 py-1 text-xs font-semibold text-[#7dff6a]">
+                      Активен
+                    </span>
+                  ) : isSelecting ? (
+                    <span className="rounded-full border border-white/10 px-2 py-1 text-xs font-semibold text-slate-300">
+                      Избор...
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-white/10 px-2 py-1 text-xs font-semibold text-slate-400">
+                      Избери
+                    </span>
+                  )}
+                </div>
               </button>
             );
           })
@@ -156,26 +193,13 @@ export function DriverFleetPanel({
   );
 }
 
-function motionCardVehicleRow({
-  selected,
-  vehicle,
-}: {
-  selected: boolean;
-  vehicle: DriverVehicle;
-}) {
+function motionCardVehicleSummary({ vehicle }: { vehicle: DriverVehicle }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <div className="text-base font-semibold text-white">{vehicle.brand}</div>
-        <div className="mt-1 text-sm text-slate-400">
-          {vehicle.plate} · {formatVehicleCapacity(vehicle)}
-        </div>
+    <div>
+      <div className="text-base font-semibold text-white">{vehicle.brand}</div>
+      <div className="mt-1 text-sm text-slate-400">
+        {vehicle.plate} · {formatVehicleCapacity(vehicle)}
       </div>
-      {selected ? (
-        <span className="rounded-full border border-[#06d001]/30 px-2 py-1 text-xs font-semibold text-[#7dff6a]">
-          Активен
-        </span>
-      ) : null}
     </div>
   );
 }

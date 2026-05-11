@@ -4,33 +4,57 @@ import { normalizeVehicle } from "@/lib/driver/vehicles";
 import { createServerSupabaseAdminClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-async function getFleet(supabase: SupabaseClient, driverId: string) {
+function isRlsError(message: string) {
+  return /row-level security|permission denied/i.test(message);
+}
+
+function getAdminClient() {
+  try {
+    return createServerSupabaseAdminClient();
+  } catch {
+    return null;
+  }
+}
+
+async function readFleet(client: SupabaseClient, driverId: string) {
   const [{ data: vehicles, error: vehiclesError }, { data: driverRow, error: driverError }] =
     await Promise.all([
-      supabase
+      client
         .from("vehicles")
         .select("id, driver_id, brand, plate, capacity_kg, type, capacity, created_at")
         .eq("driver_id", driverId)
         .order("created_at", { ascending: true }),
-      supabase.from("drivers").select("active_vehicle_id").eq("id", driverId).single(),
+      client.from("drivers").select("active_vehicle_id").eq("id", driverId).maybeSingle(),
     ]);
 
-  if (vehiclesError) {
-    return { error: vehiclesError.message, status: 500 as const };
+  return { vehicles, vehiclesError, driverRow, driverError };
+}
+
+async function getFleet(supabase: SupabaseClient, driverId: string) {
+  let fleet = await readFleet(supabase, driverId);
+
+  if (
+    (fleet.vehiclesError && isRlsError(fleet.vehiclesError.message)) ||
+    (fleet.driverError && isRlsError(fleet.driverError.message))
+  ) {
+    const admin = getAdminClient();
+    if (admin) {
+      fleet = await readFleet(admin, driverId);
+    }
   }
 
-  if (driverError) {
-    return { error: driverError.message, status: 500 as const };
+  if (fleet.vehiclesError) {
+    return { error: fleet.vehiclesError.message, status: 500 as const };
+  }
+
+  if (fleet.driverError) {
+    return { error: fleet.driverError.message, status: 500 as const };
   }
 
   return {
-    vehicles: (vehicles ?? []).map((row) => normalizeVehicle(row)),
-    active_vehicle_id: (driverRow?.active_vehicle_id as string | null) ?? null,
+    vehicles: (fleet.vehicles ?? []).map((row) => normalizeVehicle(row)),
+    active_vehicle_id: (fleet.driverRow?.active_vehicle_id as string | null) ?? null,
   };
-}
-
-function isRlsError(message: string) {
-  return /row-level security|permission denied/i.test(message);
 }
 
 async function withAdminFallback<T>(
@@ -47,12 +71,51 @@ async function withAdminFallback<T>(
     return result;
   }
 
-  try {
-    const admin = createServerSupabaseAdminClient();
-    return await operation(admin);
-  } catch {
+  const admin = getAdminClient();
+  if (!admin) {
     return result;
   }
+
+  return operation(admin);
+}
+
+async function vehicleBelongsToDriver(
+  supabase: SupabaseClient,
+  driverId: string,
+  vehicleId: string
+) {
+  const lookup = async (client: SupabaseClient) =>
+    client
+      .from("vehicles")
+      .select("id")
+      .eq("id", vehicleId)
+      .eq("driver_id", driverId)
+      .maybeSingle();
+
+  const { data, error } = await lookup(supabase);
+  if (data) {
+    return { ok: true as const };
+  }
+
+  if (error && !isRlsError(error.message)) {
+    return { ok: false as const, error: error.message, status: 500 as const };
+  }
+
+  const admin = getAdminClient();
+  if (!admin) {
+    return { ok: false as const, error: "Автомобилът не е намерен в автопарка.", status: 404 as const };
+  }
+
+  const adminLookup = await lookup(admin);
+  if (adminLookup.error) {
+    return { ok: false as const, error: adminLookup.error.message, status: 500 as const };
+  }
+
+  if (!adminLookup.data) {
+    return { ok: false as const, error: "Автомобилът не е намерен в автопарка.", status: 404 as const };
+  }
+
+  return { ok: true as const };
 }
 
 export async function GET(request: Request) {
@@ -154,7 +217,7 @@ export async function POST(request: Request) {
           .update({ active_vehicle_id: created.id })
           .eq("id", access.driver.id)
           .select("id")
-          .single()
+          .maybeSingle()
       );
 
       if (updateError) {
@@ -197,40 +260,44 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const { data: vehicle, error: vehicleError } = await supabase
-      .from("vehicles")
-      .select("id")
-      .eq("id", vehicleId)
-      .eq("driver_id", access.driver.id)
-      .maybeSingle();
-
-    if (vehicleError) {
-      return NextResponse.json({ error: vehicleError.message }, { status: 500 });
+    const ownership = await vehicleBelongsToDriver(supabase, access.driver.id, vehicleId);
+    if (!ownership.ok) {
+      return NextResponse.json({ error: ownership.error }, { status: ownership.status });
     }
 
-    if (!vehicle) {
-      return NextResponse.json({ error: "Автомобилът не е намерен в автопарка." }, { status: 404 });
-    }
-
-    const { error: updateError } = await withAdminFallback(supabase, (client) =>
+    const { data: updatedDriver, error: updateError } = await withAdminFallback(supabase, (client) =>
       client
         .from("drivers")
         .update({ active_vehicle_id: vehicleId })
         .eq("id", access.driver.id)
-        .select("id")
-        .single()
+        .select("id, active_vehicle_id")
+        .maybeSingle()
     );
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });
     }
 
-    const fleet = await getFleet(supabase, access.driver.id);
-    if ("error" in fleet) {
-      return NextResponse.json({ error: fleet.error }, { status: fleet.status });
+    if (!updatedDriver) {
+      return NextResponse.json(
+        { error: "Неуспешно запазване на активния автомобил." },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json(fleet);
+    const fleet = await getFleet(supabase, access.driver.id);
+    if ("error" in fleet) {
+      return NextResponse.json({
+        vehicles: [],
+        active_vehicle_id: updatedDriver.active_vehicle_id as string | null,
+        warning: fleet.error,
+      });
+    }
+
+    return NextResponse.json({
+      ...fleet,
+      active_vehicle_id: fleet.active_vehicle_id ?? (updatedDriver.active_vehicle_id as string | null),
+    });
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }

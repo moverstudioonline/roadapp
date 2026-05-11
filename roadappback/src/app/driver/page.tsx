@@ -46,6 +46,7 @@ export default function DriverDashboardPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [vehicles, setVehicles] = useState<DriverVehicle[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
+  const [fleetBusy, setFleetBusy] = useState(false);
 
   const fetchProfile = async () => {
     try {
@@ -158,8 +159,10 @@ export default function DriverDashboardPage() {
   };
 
   const selectVehicle = async (vehicleId: string) => {
-    setActionLoading(true);
+    const previousVehicleId = activeVehicleId;
+    setFleetBusy(true);
     setError(null);
+    setActiveVehicleId(vehicleId);
 
     try {
       const res = await fetch("/api/driver/vehicles", {
@@ -175,17 +178,18 @@ export default function DriverDashboardPage() {
 
       const data = (await res.json()) as DriverFleetResponse;
       setVehicles(data.vehicles || []);
-      setActiveVehicleId(data.active_vehicle_id ?? null);
+      setActiveVehicleId(data.active_vehicle_id ?? vehicleId);
     } catch (err) {
+      setActiveVehicleId(previousVehicleId);
       setError(err instanceof Error ? err.message : "Възникна грешка при избор на автомобил.");
       throw err;
     } finally {
-      setActionLoading(false);
+      setFleetBusy(false);
     }
   };
 
   const createVehicle = async (input: { brand: string; plate: string; capacity_kg: number }) => {
-    setActionLoading(true);
+    setFleetBusy(true);
     setError(null);
 
     try {
@@ -207,7 +211,7 @@ export default function DriverDashboardPage() {
       setError(err instanceof Error ? err.message : "Възникна грешка при добавяне на автомобил.");
       throw err;
     } finally {
-      setActionLoading(false);
+      setFleetBusy(false);
     }
   };
 
@@ -260,7 +264,7 @@ export default function DriverDashboardPage() {
       <DriverFleetPanel
         vehicles={vehicles}
         activeVehicleId={activeVehicleId}
-        disabled={actionLoading}
+        disabled={fleetBusy}
         onSelect={selectVehicle}
         onCreate={createVehicle}
       />
