@@ -1,11 +1,11 @@
--- profiles.role is scalar text; restore role helpers after driver_earnings migration.
+-- profiles.role is text[] in production; keep RLS helpers compatible with scalar checks.
 
 create or replace function public.current_role()
 returns text
 language sql
 stable
 as $$
-  select role
+  select coalesce(role[1], null::text)
   from public.profiles
   where id = auth.uid()
   limit 1;
@@ -16,8 +16,10 @@ returns boolean
 language sql
 stable
 as $$
-  select role = role_name
-  from public.profiles
-  where id = auth.uid()
-  limit 1;
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and role_name = any(role)
+  );
 $$;

@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { toProfileRoles } from "@/lib/profiles/role";
 
 type EnsureCustomerProfileResult =
   | { profileId: string }
@@ -137,7 +138,7 @@ export async function ensureCustomerProfile(
     .from("profiles")
     .insert({
       id: userId,
-      role: "customer",
+      role: toProfileRoles("customer"),
       phone: normalizedPhone,
       full_name: "",
     })

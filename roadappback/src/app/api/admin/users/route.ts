@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
+import { toProfileRoles } from "@/lib/profiles/role";
 
 export async function GET() {
   try {
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
       .from("profiles")
       .insert({
         id: authData.user.id,
-        role,
+        role: toProfileRoles(role),
         phone,
         full_name,
       })

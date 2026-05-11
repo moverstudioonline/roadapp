@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseAdminClient, createServerSupabaseClient } from "@/lib/supabase/server";
+import { toProfileRoles } from "@/lib/profiles/role";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { phone?: string; token?: string };
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
       .upsert(
         {
           id: data.user.id,
-          role: "customer",
+          role: toProfileRoles("customer"),
           phone: body.phone,
           full_name: "",
         },
