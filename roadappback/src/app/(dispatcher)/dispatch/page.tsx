@@ -244,9 +244,30 @@ export default function DispatcherDashboard() {
   const doneCount = orders.filter((o) => normalizeOrderStatus(o.status) === "completed").length;
 
   const tabItems = [
-    { id: "new", label: "Нови", count: newCount, accent: "from-amber-500 to-orange-600" },
-    { id: "active", label: "Активни", count: activeCount, accent: "from-sky-500 to-blue-600" },
-    { id: "completed", label: "Завършени", count: doneCount, accent: "from-emerald-500 to-teal-600" },
+    {
+      id: "new",
+      label: "Нови",
+      count: newCount,
+      accent: "from-amber-500 to-orange-600",
+      activeBorder: "border-amber-400",
+      activeRing: "ring-amber-200",
+    },
+    {
+      id: "active",
+      label: "Активни",
+      count: activeCount,
+      accent: "from-sky-500 to-blue-600",
+      activeBorder: "border-sky-400",
+      activeRing: "ring-sky-200",
+    },
+    {
+      id: "completed",
+      label: "Завършени",
+      count: doneCount,
+      accent: "from-emerald-500 to-teal-600",
+      activeBorder: "border-emerald-400",
+      activeRing: "ring-emerald-200",
+    },
   ] as const;
 
   // Handle assign driver
@@ -496,8 +517,8 @@ export default function DispatcherDashboard() {
   };
 
   return (
-    <main className="relative min-h-screen bg-[radial-gradient(circle_at_top,_#1e293b_0,_#0f172a_32%,_#e2e8f0_100%)] text-slate-900">
-      <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.72)_35%,rgba(226,232,240,0.98)_100%)]" />
+    <main className="relative min-h-screen max-w-none bg-slate-100 text-slate-900">
+      <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.12),_transparent_42%),linear-gradient(180deg,_#f8fafc_0%,_#e2e8f0_100%)]" />
       <motionDispatchPageContainer>
         <header className="rounded-[1.75rem] border border-white/10 bg-slate-950/85 px-5 py-4 text-white shadow-2xl shadow-slate-950/30 backdrop-blur md:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -532,14 +553,16 @@ export default function DispatcherDashboard() {
             return (
               <button
                 key={item.id}
+                type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedTab(item.id)}
                 className={`group rounded-[1.5rem] border p-4 text-left shadow-lg transition-all duration-200 ${
                   active
-                    ? "border-white/60 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)]"
-                    : "border-white/30 bg-white/70 hover:-translate-y-0.5 hover:bg-white"
+                    ? `border-2 bg-white shadow-xl ring-4 ${item.activeBorder} ${item.activeRing}`
+                    : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-xl"
                 }`}
               >
-                <div className={`inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-semibold text-white ${item.accent}`}>
+                <div className={`inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-semibold text-white shadow-sm ${item.accent}`}>
                   {item.label}
                 </div>
                 <div className="mt-4 flex items-end justify-between gap-3">
@@ -547,7 +570,11 @@ export default function DispatcherDashboard() {
                     <div className="text-4xl font-black tracking-tight text-slate-950">{item.count}</div>
                     <div className="mt-1 text-sm text-slate-500">Поръчки в момента</div>
                   </div>
-                  <div className="rounded-2xl bg-slate-950/5 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  <div
+                    className={`rounded-2xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] ${
+                      active ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
                     {active ? "Активен филтър" : "Филтър"}
                   </div>
                 </div>
@@ -557,7 +584,7 @@ export default function DispatcherDashboard() {
         </section>
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
-          <div className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.14)] backdrop-blur md:p-6">
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl md:p-6">
             {fetchOrdersError && (
               <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 {fetchOrdersError}
@@ -679,7 +706,7 @@ export default function DispatcherDashboard() {
             )}
           </div>
 
-          <aside className="rounded-[2rem] border border-white/40 bg-white/85 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.12)] md:p-6">
+          <aside className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl md:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">Шофьори</h3>
               <div className="text-sm text-slate-500">{drivers.length} общо</div>
@@ -692,7 +719,7 @@ export default function DispatcherDashboard() {
             ) : (
               <div className="space-y-3">
                 {drivers.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
                     <div>
                       <div className="font-semibold text-slate-900">{d.full_name}</div>
                       <div className="text-sm text-slate-500">{d.phone_number}</div>

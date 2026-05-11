@@ -22,24 +22,24 @@ export function driverPresenceTone(status: DriverPresence) {
   switch (status) {
     case "online":
       return {
-        ring: "ring-[#06d001]/40",
-        glow: "shadow-[0_0_32px_rgba(6,208,1,0.22)]",
-        chip: "bg-[#06d001]/15 text-[#7dff6a] border-[#06d001]/30",
+        ring: "ring-[#06d001]/50",
+        glow: "shadow-[0_0_32px_rgba(6,208,1,0.28)]",
+        chip: "bg-[#06d001]/25 text-[#d6ffb4] border-[#06d001] border-2 shadow-[0_0_20px_rgba(6,208,1,0.2)]",
         dot: "bg-[#06d001]",
       };
     case "busy":
       return {
-        ring: "ring-[#f7a000]/40",
-        glow: "shadow-[0_0_32px_rgba(247,160,0,0.18)]",
-        chip: "bg-[#f7a000]/15 text-[#ffd27a] border-[#f7a000]/30",
+        ring: "ring-[#f7a000]/50",
+        glow: "shadow-[0_0_32px_rgba(247,160,0,0.24)]",
+        chip: "bg-[#f7a000]/25 text-[#ffe2a3] border-[#f7a000] border-2 shadow-[0_0_20px_rgba(247,160,0,0.18)]",
         dot: "bg-[#f7a000]",
       };
     default:
       return {
-        ring: "ring-white/10",
+        ring: "ring-slate-400/40",
         glow: "shadow-none",
-        chip: "bg-white/5 text-slate-300 border-white/10",
-        dot: "bg-slate-500",
+        chip: "bg-slate-500/20 text-slate-100 border-slate-400 border-2",
+        dot: "bg-slate-400",
       };
   }
 }

@@ -35,10 +35,10 @@ export function DriverStatusToggle({ value, disabled, onChange }: DriverStatusTo
               type="button"
               disabled={disabled}
               onClick={() => onChange(option.value)}
-              className={`rounded-2xl border px-3 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`rounded-2xl px-3 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 selected
-                  ? `${tone.chip} border`
-                  : "border-white/10 bg-[#111111] text-slate-400 hover:border-white/20 hover:text-slate-200"
+                  ? tone.chip
+                  : "border border-white/10 bg-[#111111] text-slate-400 hover:border-white/20 hover:text-slate-200"
               }`}
             >
               {option.label}

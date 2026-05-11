@@ -106,23 +106,23 @@ class StatusToggle extends StatelessWidget {
       case DriverStatus.online:
         return const _StatusTone(
           dot: DriverUi.accent,
-          border: Color(0x6606d001),
-          selectedBackground: Color(0x1A06d001),
+          border: DriverUi.accent,
+          selectedBackground: Color(0x4006d001),
           selectedForeground: DriverUi.accentSoft,
         );
       case DriverStatus.busy:
         return const _StatusTone(
           dot: DriverUi.busy,
-          border: Color(0x66f7a000),
-          selectedBackground: Color(0x1Af7a000),
-          selectedForeground: DriverUi.busy,
+          border: DriverUi.busy,
+          selectedBackground: Color(0x40f7a000),
+          selectedForeground: Color(0xFFFFE2A3),
         );
       case DriverStatus.offline:
         return const _StatusTone(
-          dot: Color(0xFF64748b),
-          border: DriverUi.border,
-          selectedBackground: Color(0x1A64748b),
-          selectedForeground: Color(0xFFcbd5e1),
+          dot: Color(0xFF94a3b8),
+          border: Color(0xFF94a3b8),
+          selectedBackground: Color(0x4094a3b8),
+          selectedForeground: Color(0xFFe2e8f0),
         );
     }
   }
@@ -151,7 +151,7 @@ class _StatusChip extends StatelessWidget {
         minimumSize: const Size.fromHeight(48),
         backgroundColor: selected ? tone.selectedBackground : DriverUi.surface,
         foregroundColor: selected ? tone.selectedForeground : DriverUi.muted,
-        side: BorderSide(color: selected ? tone.border : DriverUi.border),
+        side: BorderSide(color: selected ? tone.border : DriverUi.border, width: selected ? 2 : 1),
         shape: const RoundedRectangleBorder(borderRadius: DriverUi.controlRadius),
       ),
       child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
