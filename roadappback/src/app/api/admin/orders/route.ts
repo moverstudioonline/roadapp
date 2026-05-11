@@ -321,65 +321,31 @@ export async function PATCH(request: Request) {
 
     console.log("ORDER UPDATED", updatedOrder);
 
-    // При анулиране/завършване — освободи шофьора
     if (["cancelled", "completed"].includes(String(status)) && existingOrder.driver_id) {
-      const { data: releaseResult, error: releaseError } = await supabase
+      // STEP 1: Release driver FIRST — always
+      const { error: releaseError } = await supabase
         .from("drivers")
         .update({ status: "online" })
-        .eq("id", existingOrder.driver_id)
-        .select()
-        .single();
+        .eq("id", existingOrder.driver_id);
 
       if (releaseError) {
         console.error("[admin/orders] release driver error", releaseError);
         return NextResponse.json({ error: releaseError.message }, { status: 500 });
       }
 
-      console.log("DRIVER UPDATED", releaseResult);
-
-      // При завършена поръчка — добави запис в driver_earnings и ъпдейтни баланса
+      // STEP 2: Earnings — optional, never blocks
       if (status === "completed") {
-        const earningAmount = existingOrder.price_estimate || 0;
-
-        // Insert earning record
-        const { data: earningResult, error: earningError } = await supabase
-          .from("driver_earnings")
-          .upsert({
+        try {
+          const earningAmount = existingOrder.price_estimate || 0;
+          await supabase.from("driver_earnings").upsert({
             driver_id: existingOrder.driver_id,
             order_id: existingOrder.id,
             amount: earningAmount,
             status: "pending",
             completed_at: new Date().toISOString(),
-          }, { onConflict: "order_id" })
-          .select()
-          .single();
-
-        if (earningError) {
-          console.error("[admin/orders] driver earning insert error", earningError);
-          // Don't fail the order completion if earning insert fails
-        } else {
-          console.log("DRIVER EARNING ADDED", earningResult);
-
-          // Update driver balance by summing driver_earnings
-          const { data: totalEarnings } = await supabase
-            .from("driver_earnings")
-            .select("amount")
-            .eq("driver_id", existingOrder.driver_id);
-
-          const balance = (totalEarnings || []).reduce((sum: number, e: { amount: number }) => sum + (e.amount || 0), 0);
-
-          const { data: balanceResult, error: balanceError } = await supabase
-            .from("drivers")
-            .update({ balance })
-            .eq("id", existingOrder.driver_id)
-            .select("id, balance")
-            .single();
-
-          if (balanceError) {
-            console.error("[admin/orders] driver balance update error", balanceError);
-          } else {
-            console.log("DRIVER BALANCE UPDATED", balanceResult);
-          }
+          }, { onConflict: "order_id" });
+        } catch (e) {
+          console.error("[admin/orders] earnings insert failed (non-blocking)", e);
         }
       }
     }
