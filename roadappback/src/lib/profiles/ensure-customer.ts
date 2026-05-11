@@ -1,4 +1,4 @@
-import { createServerSupabaseAdminClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 type EnsureCustomerProfileResult =
   | { profileId: string }
@@ -84,7 +84,7 @@ export async function ensureCustomerProfile(
   }
 
   const normalizedPhone = normalizeCustomerPhone(phone) || phoneVariants[0];
-  const supabaseAdmin = await createServerSupabaseAdminClient();
+  const supabaseAdmin = getSupabaseAdmin();
 
   const { data: authUser, error: authUserError } =
     await supabaseAdmin.auth.admin.getUserById(userId);
