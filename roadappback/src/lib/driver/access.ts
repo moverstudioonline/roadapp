@@ -39,6 +39,18 @@ export async function getDriverForUser(
   return driverById;
 }
 
+export async function requireLinkedDriver(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ driver: DriverRow } | { error: string; status: number }> {
+  const driver = await getDriverForUser(supabase, userId);
+  if (!driver) {
+    return { error: "Driver not found", status: 404 };
+  }
+
+  return { driver };
+}
+
 export async function requireDriverAccess(
   supabase: SupabaseClient,
   userId: string

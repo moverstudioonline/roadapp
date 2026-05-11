@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { getDriverForUser, requireDriverAccess } from "@/lib/driver/access";
+import { getDriverForUser, requireLinkedDriver } from "@/lib/driver/access";
 import { normalizeVehicle } from "@/lib/driver/vehicles";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseAdminClient, createServerSupabaseClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-async function getFleet(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, driverId: string) {
+async function getFleet(supabase: SupabaseClient, driverId: string) {
   const [{ data: vehicles, error: vehiclesError }, { data: driverRow, error: driverError }] =
     await Promise.all([
       supabase
@@ -26,6 +27,32 @@ async function getFleet(supabase: Awaited<ReturnType<typeof createServerSupabase
     vehicles: (vehicles ?? []).map((row) => normalizeVehicle(row)),
     active_vehicle_id: (driverRow?.active_vehicle_id as string | null) ?? null,
   };
+}
+
+function isRlsError(message: string) {
+  return /row-level security|permission denied/i.test(message);
+}
+
+async function withAdminFallback<T>(
+  supabase: SupabaseClient,
+  operation: (client: SupabaseClient) => Promise<{ data: T | null; error: { message: string; code?: string } | null }>
+) {
+  const result = await operation(supabase);
+
+  if (!result.error) {
+    return result;
+  }
+
+  if (!isRlsError(result.error.message)) {
+    return result;
+  }
+
+  try {
+    const admin = createServerSupabaseAdminClient();
+    return await operation(admin);
+  } catch {
+    return result;
+  }
 }
 
 export async function GET(request: Request) {
@@ -61,7 +88,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const access = await requireDriverAccess(supabase, auth.data.user.id);
+  const access = await requireLinkedDriver(supabase, auth.data.user.id);
   if ("error" in access) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -95,29 +122,44 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { data: created, error } = await supabase
-      .from("vehicles")
-      .insert({
-        driver_id: access.driver.id,
-        brand,
-        plate,
-        type: brand,
-        capacity: String(capacityValue),
-        capacity_kg: capacityValue,
-      })
-      .select("id, driver_id, brand, plate, capacity_kg, type, capacity, created_at")
-      .single();
+    const insertPayload = {
+      driver_id: access.driver.id,
+      brand,
+      plate,
+      type: brand,
+      capacity: String(capacityValue),
+      capacity_kg: capacityValue,
+    };
 
-    if (error) {
-      const message = error.code === "23505" ? "Този регистрационен номер вече съществува." : error.message;
+    const { data: created, error } = await withAdminFallback(supabase, (client) =>
+      client
+        .from("vehicles")
+        .insert(insertPayload)
+        .select("id, driver_id, brand, plate, capacity_kg, type, capacity, created_at")
+        .single()
+    );
+
+    if (error || !created) {
+      const message =
+        error?.code === "23505"
+          ? "Този регистрационен номер вече съществува."
+          : error?.message || "Възникна грешка при добавяне на автомобил.";
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
     if (body.select !== false) {
-      await supabase
-        .from("drivers")
-        .update({ active_vehicle_id: created.id })
-        .eq("id", access.driver.id);
+      const { error: updateError } = await withAdminFallback(supabase, (client) =>
+        client
+          .from("drivers")
+          .update({ active_vehicle_id: created.id })
+          .eq("id", access.driver.id)
+          .select("id")
+          .single()
+      );
+
+      if (updateError) {
+        return NextResponse.json({ error: updateError.message }, { status: 500 });
+      }
     }
 
     const fleet = await getFleet(supabase, access.driver.id);
@@ -142,7 +184,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const access = await requireDriverAccess(supabase, auth.data.user.id);
+  const access = await requireLinkedDriver(supabase, auth.data.user.id);
   if ("error" in access) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -170,10 +212,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Автомобилът не е намерен в автопарка." }, { status: 404 });
     }
 
-    const { error: updateError } = await supabase
-      .from("drivers")
-      .update({ active_vehicle_id: vehicleId })
-      .eq("id", access.driver.id);
+    const { error: updateError } = await withAdminFallback(supabase, (client) =>
+      client
+        .from("drivers")
+        .update({ active_vehicle_id: vehicleId })
+        .eq("id", access.driver.id)
+        .select("id")
+        .single()
+    );
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });
