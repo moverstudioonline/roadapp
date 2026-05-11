@@ -69,7 +69,7 @@ export default function DriverPreviewPage() {
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>("vehicle-1");
 
   return (
-    <DriverScreenShell driverName="Иван Петров" preview>
+    <DriverScreenShell preview>
       <DriverStatusToggle value={presence} onChange={setPresence} />
       <DriverFleetPanel
         vehicles={vehicles}

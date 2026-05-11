@@ -266,7 +266,7 @@ export default function DriverDashboardPage() {
   }
 
   return (
-    <DriverScreenShell driverName={driver?.full_name ?? "Шофьор"} onLogout={handleLogout}>
+    <DriverScreenShell onLogout={handleLogout}>
       <DriverStatusToggle
         value={presence}
         disabled={actionLoading}

@@ -330,7 +330,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final driverName = _driver?.fullName ?? 'Шофьор';
     final primaryOrder = _primaryOrder;
 
     return Scaffold(
@@ -376,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            DriverScreenHeader(driverName: driverName),
+                            const DriverScreenHeader(),
                             const SizedBox(height: 24),
                             StatusToggle(
                               currentStatus: _currentStatus,

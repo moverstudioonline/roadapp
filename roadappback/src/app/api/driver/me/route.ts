@@ -16,9 +16,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Driver not found" }, { status: 404 });
     }
 
+    if (driver.user_id && driver.user_id !== auth.data.user.id) {
+      return NextResponse.json({ error: "Driver not found" }, { status: 404 });
+    }
+
     const { data, error } = await supabase
       .from("drivers")
-      .select("*")
+      .select("id, user_id, full_name, phone_number, status, vehicle_type, max_load_capacity, created_at")
       .eq("id", driver.id)
       .single();
 
