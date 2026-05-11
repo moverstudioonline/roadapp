@@ -519,7 +519,7 @@ export default function DispatcherDashboard() {
   return (
     <main className="relative min-h-screen max-w-none bg-slate-100 text-slate-900">
       <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.12),_transparent_42%),linear-gradient(180deg,_#f8fafc_0%,_#e2e8f0_100%)]" />
-      <motionDispatchPageContainer>
+      <DispatchPageContainer>
         <header className="rounded-[1.75rem] border border-white/10 bg-slate-950/85 px-5 py-4 text-white shadow-2xl shadow-slate-950/30 backdrop-blur md:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
@@ -736,14 +736,20 @@ export default function DispatcherDashboard() {
             )}
 
             <div className="mt-4">
-              <button onClick={() => setShowAddDriverModal(true)} className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Добави шофьор</button>
+              <button
+                type="button"
+                onClick={() => setShowAddDriverModal(true)}
+                className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                Добави шофьор
+              </button>
             </div>
           </aside>
         </section>
-      </motionDispatchPageContainer>
+      </DispatchPageContainer>
 
       {showAddDriverModal ? (
-        <motionAddDriverModal
+        <AddDriverModal
           addingDriver={addingDriver}
           newDriverCapacity={newDriverCapacity}
           newDriverEmail={newDriverEmail}
@@ -761,7 +767,7 @@ export default function DispatcherDashboard() {
       ) : null}
 
       {showPasswordModal && generatedPassword ? (
-        <motionPasswordModal
+        <PasswordModal
           generatedPassword={generatedPassword}
           onClose={() => {
             setShowPasswordModal(false);
@@ -771,7 +777,7 @@ export default function DispatcherDashboard() {
       ) : null}
 
       {showAssignModal && selectedOrder ? (
-        <motionAssignDriverModal
+        <AssignDriverModal
           eligibleDrivers={eligibleDrivers}
           onAssign={handleAssignDriver}
           onClose={() => {
@@ -785,11 +791,11 @@ export default function DispatcherDashboard() {
   );
 }
 
-function motionDispatchPageContainer({ children }: { children: ReactNode }) {
+function DispatchPageContainer({ children }: { children: ReactNode }) {
   return <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">{children}</div>;
 }
 
-function motionAddDriverModal({
+function AddDriverModal({
   addingDriver,
   newDriverCapacity,
   newDriverEmail,
@@ -820,7 +826,7 @@ function motionAddDriverModal({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-      <motionAddDriverModalCard
+      <AddDriverModalCard
         addingDriver={addingDriver}
         newDriverCapacity={newDriverCapacity}
         newDriverEmail={newDriverEmail}
@@ -839,7 +845,7 @@ function motionAddDriverModal({
   );
 }
 
-function motionAddDriverModalCard(props: {
+function AddDriverModalCard(props: {
   addingDriver: boolean;
   newDriverCapacity: string;
   newDriverEmail: string;
@@ -857,7 +863,7 @@ function motionAddDriverModalCard(props: {
   return (
     <div className="w-full max-w-lg rounded-[1.5rem] border border-white/40 bg-white p-6 shadow-2xl">
       <div className="flex items-start justify-between gap-4">
-        <motionAddDriverModalHeader />
+        <AddDriverModalHeader />
         <button
           type="button"
           onClick={props.onClose}
@@ -940,7 +946,7 @@ function motionAddDriverModalCard(props: {
   );
 }
 
-function motionAddDriverModalHeader() {
+function AddDriverModalHeader() {
   return (
     <div>
       <h2 className="text-xl font-semibold text-slate-900">Добави шофьор</h2>
@@ -949,7 +955,7 @@ function motionAddDriverModalHeader() {
   );
 }
 
-function motionPasswordModal({
+function PasswordModal({
   generatedPassword,
   onClose,
 }: {
@@ -963,7 +969,7 @@ function motionPasswordModal({
         <p className="mt-2 text-sm text-slate-500">
           Предайте паролата на шофьора. При следващ вход може да я смени.
         </p>
-        <motionPasswordValue generatedPassword={generatedPassword} />
+        <PasswordValue generatedPassword={generatedPassword} />
         <button
           type="button"
           onClick={onClose}
@@ -976,7 +982,7 @@ function motionPasswordModal({
   );
 }
 
-function motionPasswordValue({ generatedPassword }: { generatedPassword: string }) {
+function PasswordValue({ generatedPassword }: { generatedPassword: string }) {
   return (
     <div className="mt-4 rounded-xl bg-slate-950 px-4 py-3 text-center font-mono text-lg text-white">
       {generatedPassword}
@@ -984,7 +990,7 @@ function motionPasswordValue({ generatedPassword }: { generatedPassword: string 
   );
 }
 
-function motionAssignDriverModal({
+function AssignDriverModal({
   eligibleDrivers,
   onAssign,
   onClose,
