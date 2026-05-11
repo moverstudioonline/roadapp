@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActiveOrderPanel, type DriverOrderView } from "@/components/driver/ActiveOrderPanel";
 import { DriverBalanceCard } from "@/components/driver/DriverBalanceCard";
+import { DriverFleetPanel } from "@/components/driver/DriverFleetPanel";
 import { DriverScreenShell } from "@/components/driver/DriverScreenShell";
 import { DriverSecurityPanel } from "@/components/driver/DriverSecurityPanel";
 import { DriverStatusToggle } from "@/components/driver/DriverStatusToggle";
 import { normalizeDriverPresence, type DriverPresence } from "@/lib/driver/display";
+import type { DriverFleetResponse, DriverVehicle } from "@/lib/driver/vehicles";
 import { createClient } from "@/lib/supabase/client";
 
 type Driver = {
@@ -42,6 +44,8 @@ export default function DriverDashboardPage() {
   const [earnings, setEarnings] = useState<Earning[]>([]);
   const [balance, setBalance] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
+  const [vehicles, setVehicles] = useState<DriverVehicle[]>([]);
+  const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
 
   const fetchProfile = async () => {
     try {
@@ -78,6 +82,21 @@ export default function DriverDashboardPage() {
     }
   };
 
+  const fetchFleet = async () => {
+    try {
+      const res = await fetch("/api/driver/vehicles");
+      if (!res.ok) {
+        return;
+      }
+
+      const data = (await res.json()) as DriverFleetResponse;
+      setVehicles(data.vehicles || []);
+      setActiveVehicleId(data.active_vehicle_id ?? null);
+    } catch (err) {
+      console.error("Failed to fetch fleet:", err);
+    }
+  };
+
   const fetchEarnings = async () => {
     try {
       const res = await fetch("/api/driver/earnings");
@@ -94,7 +113,7 @@ export default function DriverDashboardPage() {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      await Promise.all([fetchProfile(), fetchActiveOrder(), fetchEarnings()]);
+      await Promise.all([fetchProfile(), fetchActiveOrder(), fetchEarnings(), fetchFleet()]);
       setLoading(false);
     };
     void load();
@@ -133,6 +152,60 @@ export default function DriverDashboardPage() {
     } catch (err) {
       console.error(err);
       setError("Възникна грешка при смяна на статуса");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const selectVehicle = async (vehicleId: string) => {
+    setActionLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/driver/vehicles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vehicle_id: vehicleId }),
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Възникна грешка при избор на автомобил.");
+      }
+
+      const data = (await res.json()) as DriverFleetResponse;
+      setVehicles(data.vehicles || []);
+      setActiveVehicleId(data.active_vehicle_id ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Възникна грешка при избор на автомобил.");
+      throw err;
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const createVehicle = async (input: { brand: string; plate: string; capacity_kg: number }) => {
+    setActionLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/driver/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Възникна грешка при добавяне на автомобил.");
+      }
+
+      const data = (await res.json()) as DriverFleetResponse;
+      setVehicles(data.vehicles || []);
+      setActiveVehicleId(data.active_vehicle_id ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Възникна грешка при добавяне на автомобил.");
+      throw err;
     } finally {
       setActionLoading(false);
     }
@@ -183,6 +256,13 @@ export default function DriverDashboardPage() {
         value={presence}
         disabled={actionLoading}
         onChange={(status) => void updatePresence(status)}
+      />
+      <DriverFleetPanel
+        vehicles={vehicles}
+        activeVehicleId={activeVehicleId}
+        disabled={actionLoading}
+        onSelect={selectVehicle}
+        onCreate={createVehicle}
       />
       <ActiveOrderPanel
         order={activeOrder}

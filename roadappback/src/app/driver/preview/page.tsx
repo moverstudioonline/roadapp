@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { ActiveOrderPanel, type DriverOrderView } from "@/components/driver/ActiveOrderPanel";
 import { DriverBalanceCard } from "@/components/driver/DriverBalanceCard";
+import { DriverFleetPanel } from "@/components/driver/DriverFleetPanel";
 import { DriverScreenShell } from "@/components/driver/DriverScreenShell";
 import { DriverStatusToggle } from "@/components/driver/DriverStatusToggle";
 import { normalizeDriverPresence, type DriverPresence } from "@/lib/driver/display";
+import type { DriverVehicle } from "@/lib/driver/vehicles";
 
 const mockOrder: DriverOrderView = {
   id: "preview-order",
@@ -18,6 +20,23 @@ const mockOrder: DriverOrderView = {
   photo_url: "https://images.unsplash.com/photo-1489824904134-891ab64532f1?auto=format&fit=crop&w=900&q=80",
   notes: "Колата не пали. Клиентът е на паркинга отзад.",
 };
+
+const initialVehicles: DriverVehicle[] = [
+  {
+    id: "vehicle-1",
+    driver_id: "driver-preview",
+    brand: "Mercedes Actros",
+    plate: "CA1234AB",
+    capacity_kg: 3500,
+  },
+  {
+    id: "vehicle-2",
+    driver_id: "driver-preview",
+    brand: "MAN TGL",
+    plate: "CB5678CD",
+    capacity_kg: 2800,
+  },
+];
 
 const mockEarnings = [
   {
@@ -46,10 +65,30 @@ export default function DriverPreviewPage() {
   const [presence, setPresence] = useState<DriverPresence>("online");
   const [order, setOrder] = useState<DriverOrderView | null>(mockOrder);
   const [showHistory, setShowHistory] = useState(false);
+  const [vehicles, setVehicles] = useState<DriverVehicle[]>(initialVehicles);
+  const [activeVehicleId, setActiveVehicleId] = useState<string | null>("vehicle-1");
 
   return (
     <DriverScreenShell driverName="Иван Петров" preview>
       <DriverStatusToggle value={presence} onChange={setPresence} />
+      <DriverFleetPanel
+        vehicles={vehicles}
+        activeVehicleId={activeVehicleId}
+        onSelect={async (vehicleId) => {
+          setActiveVehicleId(vehicleId);
+        }}
+        onCreate={async (input) => {
+          const nextVehicle: DriverVehicle = {
+            id: `vehicle-${Date.now()}`,
+            driver_id: "driver-preview",
+            brand: input.brand,
+            plate: input.plate,
+            capacity_kg: input.capacity_kg,
+          };
+          setVehicles((current) => [...current, nextVehicle]);
+          setActiveVehicleId(nextVehicle.id);
+        }}
+      />
       <ActiveOrderPanel
         order={order}
         onAccept={() => setOrder((current) => (current ? { ...current, status: "in_progress" } : current))}
