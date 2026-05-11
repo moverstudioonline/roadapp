@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from 'next/navigation';
-import { createClient } from "@/lib/supabase/client";
+import { customerAuthHeaders, ensureCustomerSession } from "@/lib/customer/session";
 
 const Map = dynamic(() => import("@/components/maps/MapComponent"), {
   ssr: false,
@@ -36,14 +36,22 @@ export default function CustomerRequestPage() {
   const [driverInfo, setDriverInfo] = useState<DriverInfo | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [gpsStatus, setGpsStatus] = useState<"loading" | "granted" | "denied" | "unavailable">("loading");
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        void supabase.auth.signInAnonymously();
-      }
-    });
+    void ensureCustomerSession()
+      .then(() => {
+        setAuthReady(true);
+        setAuthError(null);
+      })
+      .catch((error) => {
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : "Неуспешен вход за клиентска заявка."
+        );
+      });
   }, []);
 
   // Auto-detect location on page load
@@ -92,6 +100,9 @@ export default function CustomerRequestPage() {
     setSubmitError(null);
 
     try {
+      const session = await ensureCustomerSession();
+      const authHeaders = customerAuthHeaders(session);
+
       // 1. Upload photo if present
       let photoUrl = null;
       if (photo) {
@@ -110,7 +121,11 @@ export default function CustomerRequestPage() {
       // 2. Create order with PENDING status (sending both auto and manual coords)
       const orderRes = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders,
+        },
+        credentials: "include",
         body: JSON.stringify({
           lat: manualCoords.lat,
           lng: manualCoords.lng,
@@ -139,7 +154,7 @@ export default function CustomerRequestPage() {
       setStatus("searching");
 
       // 3. Start automatic driver search (60 second polling)
-      pollForDriver(newOrderId);
+      pollForDriver(newOrderId, 0, authHeaders);
     } catch (err) {
       console.error(err);
       setSubmitError(err instanceof Error ? err.message : "Неуспешно създаване на заявката");
@@ -147,14 +162,21 @@ export default function CustomerRequestPage() {
     }
   };
 
-  const pollForDriver = async (id: string, attempts = 0) => {
+  const pollForDriver = async (
+    id: string,
+    attempts = 0,
+    authHeaders: Record<string, string> = {}
+  ) => {
     if (attempts > 12) { // 60 seconds total (5s * 12)
       setStatus("failed");
       return;
     }
 
     try {
-      const res = await fetch(`/api/orders?id=${id}`);
+      const res = await fetch(`/api/orders?id=${id}`, {
+        headers: authHeaders,
+        credentials: "include",
+      });
       const data = await res.json();
       
       if (data.status === "assigned" || data.status === "in_progress" || data.driver_id) {
@@ -170,9 +192,9 @@ export default function CustomerRequestPage() {
       }
 
       // Continue polling
-      setTimeout(() => pollForDriver(id, attempts + 1), 5000);
+      setTimeout(() => pollForDriver(id, attempts + 1, authHeaders), 5000);
     } catch (err) {
-      setTimeout(() => pollForDriver(id, attempts + 1), 5000);
+      setTimeout(() => pollForDriver(id, attempts + 1, authHeaders), 5000);
     }
   };
 
@@ -356,11 +378,23 @@ export default function CustomerRequestPage() {
           </small>
         </div>
 
+        {authError && (
+          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            {authError}
+          </div>
+        )}
+
+        {!authReady && !authError && (
+          <div className="rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-700">
+            Подготвяме клиентската сесия...
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={status === "submitting"}
+          disabled={status === "submitting" || !authReady || Boolean(authError)}
           className={`w-full rounded-lg px-6 py-3 font-semibold text-white transition ${
-            status === "submitting"
+            status === "submitting" || !authReady || authError
               ? "cursor-not-allowed bg-gray-400"
               : "bg-blue-600 hover:bg-blue-700"
           }`}

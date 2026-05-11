@@ -52,14 +52,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'pickupLat and pickupLng are required and must be numbers' }, { status: 400 });
     }
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = await createServerSupabaseClient(req);
 
     // Get auth user if present
     const auth = await supabase.auth.getUser();
 
     if (auth.error || !auth.data.user?.id) {
       return NextResponse.json(
-        { error: "Authentication required to create an order" },
+        { error: "Липсва клиентска сесия. Опреснете страницата и опитайте отново." },
         { status: 401 }
       );
     }
@@ -244,7 +244,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient(request);
 
   // If id is provided, fetch single order (for polling)
   if (id) {
