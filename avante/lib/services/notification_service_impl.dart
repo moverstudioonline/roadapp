@@ -68,6 +68,9 @@ class NotificationService {
     final androidPlugin = _notifications.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
 
+    await androidPlugin?.requestNotificationsPermission();
+    await androidPlugin?.requestExactAlarmsPermission();
+
     await androidPlugin?.createNotificationChannel(
       AndroidNotificationChannel(
         'new_orders',

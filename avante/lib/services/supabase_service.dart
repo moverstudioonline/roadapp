@@ -554,6 +554,20 @@ class SupabaseService {
       return;
     }
 
+    final body = <String, dynamic>{
+      'status': 'completed',
+      if (photoUrl.isNotEmpty) 'photo_url': photoUrl,
+    };
+
+    final updatedViaApi = await _requestAppApi(
+      '/api/driver/orders/$orderId/status',
+      method: 'POST',
+      body: body,
+    );
+    if (updatedViaApi) {
+      return;
+    }
+
     try {
       await _client.patch(
         Uri.parse('$_baseUrl/rest/v1/orders?id=eq.$orderId'),
@@ -561,7 +575,7 @@ class SupabaseService {
         body: jsonEncode({
           'status': 'completed',
           'completed_at': DateTime.now().toIso8601String(),
-          'photo_url': photoUrl,
+          if (photoUrl.isNotEmpty) 'photo_url': photoUrl,
         }),
       );
     } catch (e) {
@@ -602,25 +616,39 @@ class SupabaseService {
   Future<String> uploadPhoto(String fileName, Uint8List imageBytes) async {
     if (_mockMode) {
       await Future.delayed(const Duration(seconds: 2));
-      return 'https://mock-storage.example.com/orders-photos/$fileName';
+      return 'https://mock-storage.example.com/order-photos/$fileName';
+    }
+
+    await getAccessToken();
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      throw Exception('Missing authenticated session for photo upload');
     }
 
     try {
-      final response = await _client.post(
-        Uri.parse('$_baseUrl/storage/v1/object/orders-photos/$fileName'),
-        headers: {
-          'apikey': _anonKey,
-          'Authorization': 'Bearer $_accessToken',
-          'Content-Type': 'image/jpeg',
-        },
-        body: imageBytes,
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$_appApiBaseUrl/api/upload'),
+      );
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          imageBytes,
+          filename: fileName,
+        ),
       );
 
-      if (response.statusCode == 200) {
-        return '$_baseUrl/storage/v1/object/public/orders-photos/$fileName';
-      } else {
-        throw Exception('Upload failed: ${response.statusCode}');
+      final response = await http.Response.fromStream(await request.send());
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final url = data['url'] as String?;
+        if (url == null || url.isEmpty) {
+          throw Exception('Upload response missing url');
+        }
+        return url;
       }
+
+      throw Exception('Upload failed: ${response.statusCode} ${response.body}');
     } catch (e) {
       throw Exception('Upload error: $e');
     }

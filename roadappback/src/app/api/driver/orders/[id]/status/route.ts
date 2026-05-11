@@ -11,7 +11,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: orderId } = await params;
-  const body = (await request.json()) as { status?: string };
+  const body = (await request.json()) as { status?: string; photo_url?: string };
 
   if (!body.status) {
     return NextResponse.json(
@@ -60,11 +60,18 @@ export async function POST(
     );
   }
 
-  const updateData: { status: string; completed_at?: string } = {
+  const updateData: {
+    status: string;
+    completed_at?: string;
+    photo_url?: string;
+  } = {
     status: body.status,
   };
   if (body.status === "completed") {
     updateData.completed_at = new Date().toISOString();
+    if (body.photo_url) {
+      updateData.photo_url = body.photo_url;
+    }
   }
 
   const { data: updated, error } = await supabase

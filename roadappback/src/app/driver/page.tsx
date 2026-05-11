@@ -12,6 +12,11 @@ import { DriverStationaryLocationPanel } from "@/components/driver/DriverStation
 import { DriverStatusToggle } from "@/components/driver/DriverStatusToggle";
 import { normalizeDriverPresence, type DriverPresence } from "@/lib/driver/display";
 import type { DriverFleetResponse, DriverVehicle } from "@/lib/driver/vehicles";
+import {
+  ensureBrowserNotificationPermission,
+  isBrowserNotificationSupported,
+  notifyAssignedOrder,
+} from "@/lib/notifications/browser";
 import { createClient } from "@/lib/supabase/client";
 
 type Driver = {
@@ -51,7 +56,11 @@ export default function DriverDashboardPage() {
   const [vehicles, setVehicles] = useState<DriverVehicle[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
   const [fleetBusy, setFleetBusy] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported" | "unknown"
+  >("unknown");
   const presenceUserChangedAtRef = useRef(0);
+  const lastNotifiedOrderIdRef = useRef<string | null>(null);
 
   const fetchProfile = async () => {
     try {
@@ -134,11 +143,10 @@ export default function DriverDashboardPage() {
   };
 
   const refreshDriverState = useCallback(() => {
-    if (document.hidden) {
-      return;
-    }
     void fetchActiveOrder();
-    void fetchProfile();
+    if (!document.hidden) {
+      void fetchProfile();
+    }
   }, []);
 
   const realtimeTables = useMemo(
@@ -150,6 +158,41 @@ export default function DriverDashboardPage() {
   );
 
   useSupabaseRealtimeRefresh(refreshDriverState, realtimeTables, Boolean(driver?.id));
+
+  useEffect(() => {
+    if (!isBrowserNotificationSupported()) {
+      setNotificationPermission("unsupported");
+      return;
+    }
+
+    setNotificationPermission(Notification.permission);
+  }, []);
+
+  useEffect(() => {
+    if (!driver || presence !== "online") {
+      return;
+    }
+
+    void ensureBrowserNotificationPermission().then((permission) => {
+      setNotificationPermission(permission);
+    });
+  }, [driver, presence]);
+
+  useEffect(() => {
+    if (!activeOrder || activeOrder.status !== "assigned") {
+      if (!activeOrder) {
+        lastNotifiedOrderIdRef.current = null;
+      }
+      return;
+    }
+
+    if (lastNotifiedOrderIdRef.current === activeOrder.id) {
+      return;
+    }
+
+    lastNotifiedOrderIdRef.current = activeOrder.id;
+    notifyAssignedOrder(activeOrder);
+  }, [activeOrder]);
 
   useEffect(() => {
     const load = async () => {
@@ -443,6 +486,11 @@ export default function DriverDashboardPage() {
         onToggleHistory={() => setShowHistory((current) => !current)}
       />
       <DriverSecurityPanel />
+      {notificationPermission === "denied" ? (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          Браузърът блокира известията. Разрешете ги за този сайт, за да получавате сигнал при нова поръчка.
+        </div>
+      ) : null}
       {error ? (
         <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
           {error}

@@ -104,7 +104,43 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
       if (photo != null) {
         final fileName = 'order_${_order.id}_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final bytes = await photo.readAsBytes();
-        photoUrl = await _supabase.uploadPhoto(fileName, bytes);
+        try {
+          photoUrl = await _supabase.uploadPhoto(fileName, bytes);
+        } catch (_) {
+          if (!mounted) return;
+          final continueWithoutPhoto = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              backgroundColor: const Color(0xFF1a1a1a),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text(
+                'Снимката не се качи',
+                style: TextStyle(color: Color(0xFFf5f5f5)),
+              ),
+              content: const Text(
+                'Качването не успя. Да завършим поръчката без снимка?',
+                style: TextStyle(color: Color(0xFFc5c5c5)),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Не'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF06d001),
+                    foregroundColor: const Color(0xFF0a0a0a),
+                  ),
+                  child: const Text('Да'),
+                ),
+              ],
+            ),
+          );
+          if (continueWithoutPhoto != true) {
+            return;
+          }
+        }
       }
 
       await _supabase.completeOrder(_order.id, photoUrl ?? '');

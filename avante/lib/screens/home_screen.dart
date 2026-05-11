@@ -9,6 +9,7 @@ import '../models/enums.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
+import '../services/notification_service.dart';
 import '../services/order_realtime_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
@@ -108,8 +109,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isLoading = false;
       });
 
-      await _syncLocationTracking();
-      await _ensureOrderRealtime();
+      try {
+        await _syncLocationTracking();
+      } catch (_) {}
+
+      try {
+        await _ensureOrderRealtime();
+      } catch (_) {}
     } catch (_) {
       setState(() {
         _isOffline = true;
@@ -213,7 +219,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isOffline = false;
       });
       _startPolling();
-      await _syncLocationTracking();
+      try {
+        await _syncLocationTracking();
+      } catch (_) {}
 
       if (hasNewOrder && mounted) {
         final newOrder = orders.firstWhere(
@@ -221,14 +229,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               order.status == OrderStatus.assigned &&
               !previousOrders.any((existing) => existing.id == order.id),
         );
-        _showNewOrderNotification(newOrder);
+        await _showNewOrderNotification(newOrder);
       }
     } catch (_) {
       setState(() => _isOffline = true);
     }
   }
 
-  void _showNewOrderNotification(Order order) {
+  Future<void> _showNewOrderNotification(Order order) async {
+    try {
+      await NotificationService().showNewOrderNotification(
+        orderId: order.id,
+        pickupAddress: order.pickupAddress,
+        clientPhone: order.clientPhone,
+        vehicleWeightKg: order.vehicleWeightKg,
+      );
+    } catch (_) {}
+
+    if (!mounted) return;
+
     showDialog(
       context: context,
       barrierDismissible: false,
