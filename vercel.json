@@ -1,0 +1,6 @@
+{
+  "installCommand": "npm install --prefix roadappback",
+  "buildCommand": "npm run build --prefix roadappback",
+  "outputDirectory": "roadappback/.next",
+  "framework": "nextjs"
+}

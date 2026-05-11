@@ -107,6 +107,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
+    if (!createdOrder?.id) {
+      return NextResponse.json(
+        { error: "Order was created but could not be loaded" },
+        { status: 500 }
+      );
+    }
+
     // Call matching engine directly (do not call the protected route)
     let assignedDriver:
       | {
@@ -246,15 +253,34 @@ export async function GET(request: Request) {
   if (id) {
     const { data, error } = await supabase
       .from('orders')
-      .select('*, driver:driver_id(full_name, phone_number, vehicle_type, current_lat, current_lng)')
+      .select('*')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(data);
+    if (!data) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    let driver = null;
+    if (data.driver_id) {
+      const { data: driverRow, error: driverError } = await supabaseAdmin
+        .from('drivers')
+        .select('id, full_name, phone_number, vehicle_type, current_lat, current_lng')
+        .eq('id', data.driver_id)
+        .maybeSingle();
+
+      if (driverError) {
+        console.error('[orders] driver fetch error', driverError);
+      } else {
+        driver = driverRow;
+      }
+    }
+
+    return NextResponse.json({ ...data, driver });
   }
 
   // Otherwise fetch all orders (for dashboard)
