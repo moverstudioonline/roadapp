@@ -22,15 +22,6 @@ void main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
 
-  // Initialize notifications only on non-web platforms
-  if (!kIsWeb) {
-    await NotificationService().init();
-  }
-
-  // Check auto-login
-  final authService = AuthService();
-  await authService.checkAutoLogin();
-
   runApp(const ViaRectorApp());
 }
 
@@ -177,8 +168,22 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _checkAuth() async {
-    // Try auto-login first
-    final autoLoggedIn = await _authService.checkAutoLogin();
+    if (!kIsWeb) {
+      try {
+        await NotificationService()
+            .init()
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+
+    bool autoLoggedIn = false;
+    try {
+      autoLoggedIn = await _authService
+          .checkAutoLogin()
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      autoLoggedIn = false;
+    }
 
     if (autoLoggedIn) {
       // Check if biometric is enabled

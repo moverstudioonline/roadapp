@@ -18,6 +18,18 @@ export function normalizeDriverPresence(status: string | null | undefined): Driv
   return "offline";
 }
 
+export function resolveDriverPresenceWithActiveOrder(
+  status: string | null | undefined,
+  hasActiveOrder: boolean
+): DriverPresence {
+  const normalized = normalizeDriverPresence(status);
+  if (hasActiveOrder && normalized === "online") {
+    return "busy";
+  }
+
+  return normalized;
+}
+
 export function driverPresenceTone(status: DriverPresence) {
   switch (status) {
     case "online":

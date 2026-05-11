@@ -73,10 +73,14 @@ android {
 
     buildTypes {
         release {
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (!keystorePropertiesFile.exists()) {
+                throw new GradleException(
+                    'Release builds require android/key.properties with a valid keystore.'
+                )
+            }
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
         }
         debug {
             signingConfig signingConfigs.debug

@@ -59,7 +59,7 @@ class _MainShellState extends State<MainShell> {
             height: 70,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(4, (index) {
+              children: List.generate(_labels.length, (index) {
                 final isActive = _currentIndex == index;
                 return GestureDetector(
                   onTap: () => setState(() => _currentIndex = index),

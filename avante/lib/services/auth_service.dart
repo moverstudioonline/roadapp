@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'secure_storage.dart';
 import 'supabase_service.dart';
 
 class AuthService extends ChangeNotifier {
@@ -11,7 +12,7 @@ class AuthService extends ChangeNotifier {
 
   final SupabaseService _supabase = SupabaseService();
   final LocalAuthentication _localAuth = LocalAuthentication();
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = appSecureStorage;
 
   bool _isLoggedIn = false;
   bool _isLoading = false;

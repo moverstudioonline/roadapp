@@ -82,6 +82,22 @@ function isTerminalOrderStatus(status: string) {
   return normalized === "completed" || normalized === "cancelled";
 }
 
+function getDriverDisplayStatus(
+  driverId: string,
+  driverStatus: Driver["status"],
+  orders: Order[]
+) {
+  const hasActiveOrder = orders.some(
+    (order) => order.driver_id === driverId && isActiveOrderStatus(order.status)
+  );
+
+  if (hasActiveOrder && driverStatus === "online") {
+    return "busy" as const;
+  }
+
+  return driverStatus;
+}
+
 export default function DispatcherDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -744,7 +760,10 @@ export default function DispatcherDashboard() {
               </div>
             ) : (
               <div className="space-y-3">
-                {drivers.map((d) => (
+                {drivers.map((d) => {
+                  const displayStatus = getDriverDisplayStatus(d.id, d.status, orders);
+
+                  return (
                   <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
                     <div>
                       <div className="font-semibold text-slate-900">{d.full_name}</div>
@@ -752,12 +771,13 @@ export default function DispatcherDashboard() {
                       <div className="mt-1 text-xs text-slate-400">Завършени: {driverStats[d.id] ?? 0}</div>
                     </div>
                     <div className="text-sm">
-                      <div className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold ${DRIVER_STATUS_COLORS[d.status] ?? DRIVER_STATUS_COLORS.online}`}>
-                        {d.status}
+                      <div className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold ${DRIVER_STATUS_COLORS[displayStatus] ?? DRIVER_STATUS_COLORS.online}`}>
+                        {displayStatus}
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

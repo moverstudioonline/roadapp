@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'secure_storage.dart';
 import '../models/driver.dart';
 import '../models/driver_vehicle.dart';
 import '../models/order.dart';
@@ -25,7 +25,7 @@ class SupabaseService {
   String? _accessToken;
   String? _refreshToken;
 
-  final _storage = const FlutterSecureStorage();
+  final _storage = appSecureStorage;
   final http.Client _client = http.Client();
 
   // Mock mode for development without Supabase
@@ -43,8 +43,12 @@ class SupabaseService {
   Future<bool> loadTokens() async {
     if (_mockMode) return false;
 
-    _accessToken = await _storage.read(key: 'access_token');
-    _refreshToken = await _storage.read(key: 'refresh_token');
+    _accessToken = await _storage
+        .read(key: 'access_token')
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
+    _refreshToken = await _storage
+        .read(key: 'refresh_token')
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
     if (_accessToken != null && _accessToken!.isNotEmpty) {
       return true;
     }
@@ -180,15 +184,19 @@ class SupabaseService {
   Future<Map<String, dynamic>?> refreshAuthToken() async {
     if (_mockMode) return null;
 
-    final refreshToken = await _storage.read(key: 'refresh_token');
+    final refreshToken = await _storage
+        .read(key: 'refresh_token')
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
     if (refreshToken == null) return null;
 
     try {
-      final response = await _client.post(
-        Uri.parse('$_baseUrl/auth/v1/token?grant_type=refresh_token'),
-        headers: {'apikey': _anonKey, 'Content-Type': 'application/json'},
-        body: jsonEncode({'refresh_token': refreshToken}),
-      );
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/auth/v1/token?grant_type=refresh_token'),
+            headers: {'apikey': _anonKey, 'Content-Type': 'application/json'},
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
