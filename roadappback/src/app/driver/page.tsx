@@ -7,6 +7,7 @@ import { DriverBalanceCard } from "@/components/driver/DriverBalanceCard";
 import { DriverFleetPanel } from "@/components/driver/DriverFleetPanel";
 import { DriverScreenShell } from "@/components/driver/DriverScreenShell";
 import { DriverSecurityPanel } from "@/components/driver/DriverSecurityPanel";
+import { DriverStationaryLocationPanel } from "@/components/driver/DriverStationaryLocationPanel";
 import { DriverStatusToggle } from "@/components/driver/DriverStatusToggle";
 import { normalizeDriverPresence, type DriverPresence } from "@/lib/driver/display";
 import type { DriverFleetResponse, DriverVehicle } from "@/lib/driver/vehicles";
@@ -272,6 +273,7 @@ export default function DriverDashboardPage() {
         disabled={actionLoading}
         onChange={(status) => void updatePresence(status)}
       />
+      <DriverStationaryLocationPanel presence={presence} disabled={actionLoading} />
       <DriverFleetPanel
         vehicles={vehicles}
         activeVehicleId={activeVehicleId}

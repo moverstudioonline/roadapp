@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireDriverAccess } from "@/lib/driver/access";
+import { requireLinkedDriver } from "@/lib/driver/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const access = await requireDriverAccess(supabase, auth.data.user.id);
+  const access = await requireLinkedDriver(supabase, auth.data.user.id);
   if ("error" in access) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
