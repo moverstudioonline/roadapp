@@ -19,6 +19,7 @@ type CreateOrderBody = {
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as CreateOrderBody;
+    console.log('[orders] POST request body', body);
 
     // Extract fields
     const {
@@ -90,12 +91,18 @@ export async function POST(req: Request) {
         }
       | null = null;
     try {
+      console.log('[orders] Calling suggestDrivers with', {
+        pickupLat: pickupLatNum,
+        pickupLng: pickupLngNum,
+        vehicleWeightKg: body.vehicle_weight_kg ?? null,
+      });
       const candidates = await suggestDrivers({
         pickupLat: pickupLatNum,
         pickupLng: pickupLngNum,
         vehicleWeightKg: body.vehicle_weight_kg ?? null,
         limit: 5
       });
+      console.log('[orders] suggestDrivers returned', candidates?.length, 'candidates');
 
       if (candidates && candidates.length > 0) {
         const selected = candidates[0];

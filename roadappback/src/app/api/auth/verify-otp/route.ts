@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseAdminClient, createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { phone?: string; token?: string };
@@ -16,6 +16,25 @@ export async function POST(request: Request) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  if (data.user?.id) {
+    const adminSupabase = await createServerSupabaseAdminClient();
+    const { error: profileError } = await adminSupabase
+      .from("profiles")
+      .upsert(
+        {
+          id: data.user.id,
+          role: "customer",
+          phone: body.phone,
+          full_name: null,
+        },
+        { onConflict: "id" }
+      );
+
+    if (profileError) {
+      return NextResponse.json({ error: profileError.message }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ ok: true, userId: data.user?.id ?? null });
