@@ -47,9 +47,33 @@ export async function POST(req: Request) {
     // Get auth user if present
     const auth = await supabase.auth.getUser();
 
+    if (auth.error || !auth.data.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required to create an order" },
+        { status: 401 }
+      );
+    }
+
+    const { data: customerProfile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", auth.data.user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      return NextResponse.json({ error: profileError.message }, { status: 500 });
+    }
+
+    if (!customerProfile) {
+      return NextResponse.json(
+        { error: "Customer profile is missing. Please sign in again." },
+        { status: 400 }
+      );
+    }
+
     // Create order
     const insertPayload = {
-      customer_id: auth.data.user?.id ?? null,
+      customer_id: auth.data.user.id,
       pickup_address: address ?? null,
       pickup_lat: pickupLatNum,
       pickup_lng: pickupLngNum,
