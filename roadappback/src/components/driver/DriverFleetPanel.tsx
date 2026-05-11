@@ -23,6 +23,7 @@ export function DriverFleetPanel({
   const [capacityKg, setCapacityKg] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -54,6 +55,7 @@ export function DriverFleetPanel({
       setBrand("");
       setPlate("");
       setCapacityKg("");
+      setShowAddForm(false);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Възникна грешка при добавяне.");
     } finally {
@@ -66,12 +68,14 @@ export function DriverFleetPanel({
       <div className="text-xs uppercase tracking-[0.2em] text-slate-500">Автопарк</div>
       <h2 className="mt-1 text-lg font-semibold text-white">Избери автомобил</h2>
       <p className="mt-2 text-sm text-slate-400">
-        Използвай наличен автомобил или добави нов в края на списъка.
+        Избери активен автомобил от списъка. Нов камион се добавя от бутона по-долу.
       </p>
 
       <div className="mt-5 space-y-3">
         {vehicles.length === 0 ? (
-          <motionCardFleetEmpty />
+          <div className="rounded-2xl border border-dashed border-white/10 px-4 py-4 text-sm text-slate-500">
+            Все още няма въведени автомобили.
+          </div>
         ) : (
           vehicles.map((vehicle) => {
             const selected = vehicle.id === activeVehicleId;
@@ -88,76 +92,90 @@ export function DriverFleetPanel({
                     : "border-white/10 bg-black/20 hover:border-white/20"
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <motionCardVehicleTitle vehicle={vehicle} />
-                    <div className="mt-1 text-sm text-slate-400">
-                      {vehicle.plate} · {formatVehicleCapacity(vehicle)}
-                    </div>
-                  </div>
-                  {selected ? (
-                    <span className="rounded-full border border-[#06d001]/30 px-2 py-1 text-xs font-semibold text-[#7dff6a]">
-                      Активен
-                    </span>
-                  ) : null}
-                </div>
+                <motionCardVehicleRow selected={selected} vehicle={vehicle} />
               </button>
             );
           })
         )}
       </div>
 
-      <form onSubmit={handleCreate} className="mt-6 space-y-3 border-t border-white/10 pt-5">
-        <div className="text-sm font-semibold text-white">Добави нов автомобил</div>
-        <label className="block text-sm text-slate-300">
-          Марка
-          <input
-            value={brand}
-            onChange={(event) => setBrand(event.target.value)}
-            placeholder="Mercedes"
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
-          />
-        </label>
-        <label className="block text-sm text-slate-300">
-          Регистрационен номер
-          <input
-            value={plate}
-            onChange={(event) => setPlate(event.target.value.toUpperCase())}
-            placeholder="CA1234AB"
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
-          />
-        </label>
-        <label className="block text-sm text-slate-300">
-          Товароносимост (кг)
-          <input
-            value={capacityKg}
-            onChange={(event) => setCapacityKg(event.target.value)}
-            placeholder="3500"
-            inputMode="decimal"
-            className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
-          />
-        </label>
-        {formError ? <div className="text-sm text-red-300">{formError}</div> : null}
+      <div className="mt-6 border-t border-white/10 pt-5">
         <button
-          type="submit"
-          disabled={disabled || submitting}
-          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-semibold text-white transition hover:border-[#06d001]/30 disabled:cursor-not-allowed disabled:opacity-60"
+          type="button"
+          onClick={() => {
+            setShowAddForm((current) => !current);
+            setFormError(null);
+          }}
+          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-semibold text-white transition hover:border-[#06d001]/30"
         >
-          {submitting ? "Добавяне..." : "Добави автомобил"}
+          {showAddForm ? "Скрий формата" : "Добави нов автомобил"}
         </button>
-      </form>
+
+        {showAddForm ? (
+          <form onSubmit={handleCreate} className="mt-4 space-y-3">
+            <label className="block text-sm text-slate-300">
+              Марка
+              <input
+                value={brand}
+                onChange={(event) => setBrand(event.target.value)}
+                placeholder="Mercedes"
+                className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
+              />
+            </label>
+            <label className="block text-sm text-slate-300">
+              Регистрационен номер
+              <input
+                value={plate}
+                onChange={(event) => setPlate(event.target.value.toUpperCase())}
+                placeholder="CA1234AB"
+                className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
+              />
+            </label>
+            <label className="block text-sm text-slate-300">
+              Товароносимост (кг)
+              <input
+                value={capacityKg}
+                onChange={(event) => setCapacityKg(event.target.value)}
+                placeholder="3500"
+                inputMode="decimal"
+                className="mt-2 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-[#06d001]/40"
+              />
+            </label>
+            {formError ? <div className="text-sm text-red-300">{formError}</div> : null}
+            <button
+              type="submit"
+              disabled={disabled || submitting}
+              className="w-full rounded-2xl bg-[#06d001] px-4 py-3 text-sm font-semibold text-[#0a0a0a] transition hover:bg-[#08f001] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? "Добавяне..." : "Запази автомобила"}
+            </button>
+          </form>
+        ) : null}
+      </div>
     </section>
   );
 }
 
-function motionCardFleetEmpty() {
+function motionCardVehicleRow({
+  selected,
+  vehicle,
+}: {
+  selected: boolean;
+  vehicle: DriverVehicle;
+}) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/10 px-4 py-4 text-sm text-slate-500">
-      Все още няма въведени автомобили.
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <div className="text-base font-semibold text-white">{vehicle.brand}</div>
+        <div className="mt-1 text-sm text-slate-400">
+          {vehicle.plate} · {formatVehicleCapacity(vehicle)}
+        </div>
+      </div>
+      {selected ? (
+        <span className="rounded-full border border-[#06d001]/30 px-2 py-1 text-xs font-semibold text-[#7dff6a]">
+          Активен
+        </span>
+      ) : null}
     </div>
   );
-}
-
-function motionCardVehicleTitle({ vehicle }: { vehicle: DriverVehicle }) {
-  return <div className="text-base font-semibold text-white">{vehicle.brand}</div>;
 }
