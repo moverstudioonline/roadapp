@@ -52,3 +52,14 @@ export function formatVehicleCapacity(vehicle: DriverVehicle) {
 
   return "—";
 }
+
+export function findActiveVehicle(
+  vehicles: DriverVehicle[],
+  activeVehicleId: string | null | undefined
+) {
+  if (!activeVehicleId) {
+    return null;
+  }
+
+  return vehicles.find((vehicle) => vehicle.id === activeVehicleId) ?? null;
+}

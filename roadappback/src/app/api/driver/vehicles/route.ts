@@ -51,9 +51,17 @@ async function getFleet(supabase: SupabaseClient, driverId: string) {
     return { error: fleet.driverError.message, status: 500 as const };
   }
 
+  const vehicles = (fleet.vehicles ?? []).map((row) => normalizeVehicle(row));
+  const activeVehicleId =
+    fleet.driverRow?.active_vehicle_id == null
+      ? null
+      : String(fleet.driverRow.active_vehicle_id);
+  const activeVehicleMatches =
+    activeVehicleId != null && vehicles.some((vehicle) => vehicle.id === activeVehicleId);
+
   return {
-    vehicles: (fleet.vehicles ?? []).map((row) => normalizeVehicle(row)),
-    active_vehicle_id: (fleet.driverRow?.active_vehicle_id as string | null) ?? null,
+    vehicles,
+    active_vehicle_id: activeVehicleMatches ? activeVehicleId : null,
   };
 }
 

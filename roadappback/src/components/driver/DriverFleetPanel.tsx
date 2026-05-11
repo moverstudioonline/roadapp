@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { formatVehicleCapacity, type DriverVehicle } from "@/lib/driver/vehicles";
+import {
+  findActiveVehicle,
+  formatVehicleCapacity,
+  type DriverVehicle,
+} from "@/lib/driver/vehicles";
 
 type DriverFleetPanelProps = {
   vehicles: DriverVehicle[];
@@ -26,6 +30,7 @@ export function DriverFleetPanel({
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const activeVehicle = findActiveVehicle(vehicles, activeVehicleId);
 
   const handleSelect = async (vehicleId: string) => {
     if (vehicleId === activeVehicleId) {
@@ -92,6 +97,16 @@ export function DriverFleetPanel({
 
       {selectError ? <div className="mt-4 text-sm text-red-300">{selectError}</div> : null}
 
+      <div className="mt-5">
+        {activeVehicle ? (
+          <ActiveVehicleSummary vehicle={activeVehicle} />
+        ) : vehicles.length > 0 ? (
+          <div className="rounded-2xl border border-[#f7a000]/40 bg-[#f7a000]/10 px-4 py-3 text-sm text-[#ffd27a]">
+            Няма избран активен автомобил. Изберете камион от списъка по-долу.
+          </div>
+        ) : null}
+      </div>
+
       <div className="mt-5 space-y-3">
         {vehicles.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/10 px-4 py-4 text-sm text-slate-500">
@@ -110,14 +125,14 @@ export function DriverFleetPanel({
                 onClick={() => void handleSelect(vehicle.id)}
                 className={`w-full rounded-2xl border px-4 py-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   selected
-                    ? "border-[#06d001]/40 bg-[#06d001]/10"
+                    ? "border-[#06d001] bg-[#06d001]/20 shadow-[0_0_0_1px_rgba(6,208,1,0.35)]"
                     : "border-white/10 bg-black/20 hover:border-white/20"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <motionCardVehicleSummary vehicle={vehicle} />
+                  <VehicleSummary vehicle={vehicle} selected={selected} />
                   {selected ? (
-                    <span className="rounded-full border border-[#06d001]/30 px-2 py-1 text-xs font-semibold text-[#7dff6a]">
+                    <span className="rounded-full border border-[#06d001] bg-[#06d001]/20 px-2 py-1 text-xs font-semibold text-[#b8ff9f]">
                       Активен
                     </span>
                   ) : isSelecting ? (
@@ -193,11 +208,27 @@ export function DriverFleetPanel({
   );
 }
 
-function motionCardVehicleSummary({ vehicle }: { vehicle: DriverVehicle }) {
+function ActiveVehicleSummary({ vehicle }: { vehicle: DriverVehicle }) {
+  return (
+    <div className="rounded-2xl border border-[#06d001] bg-[#06d001]/15 px-4 py-4 shadow-[0_0_0_1px_rgba(6,208,1,0.35)]">
+      <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b8ff9f]">
+        Активен автомобил
+      </div>
+      <div className="mt-2 text-lg font-semibold text-white">{vehicle.brand}</div>
+      <div className="mt-1 text-sm text-slate-200">
+        {vehicle.plate} · {formatVehicleCapacity(vehicle)}
+      </div>
+    </div>
+  );
+}
+
+function VehicleSummary({ vehicle, selected }: { vehicle: DriverVehicle; selected: boolean }) {
   return (
     <div>
-      <div className="text-base font-semibold text-white">{vehicle.brand}</div>
-      <div className="mt-1 text-sm text-slate-400">
+      <div className={`text-base font-semibold ${selected ? "text-white" : "text-slate-100"}`}>
+        {vehicle.brand}
+      </div>
+      <div className={`mt-1 text-sm ${selected ? "text-slate-200" : "text-slate-400"}`}>
         {vehicle.plate} · {formatVehicleCapacity(vehicle)}
       </div>
     </div>

@@ -75,8 +75,25 @@ class _DriverFleetPanelState extends State<DriverFleetPanel> {
     }
   }
 
+  DriverVehicle? _activeVehicle() {
+    final activeVehicleId = widget.activeVehicleId;
+    if (activeVehicleId == null) {
+      return null;
+    }
+
+    for (final vehicle in widget.vehicles) {
+      if (vehicle.id == activeVehicleId) {
+        return vehicle;
+      }
+    }
+
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final activeVehicle = _activeVehicle();
+
     return DriverSection(
       label: 'АВТОПАРК',
       title: 'Избери автомобил',
@@ -87,6 +104,23 @@ class _DriverFleetPanelState extends State<DriverFleetPanel> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            ),
+          if (activeVehicle != null)
+            _ActiveVehicleSummary(vehicle: activeVehicle)
+          else if (widget.vehicles.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: DriverUi.busy.withOpacity(0.12),
+                borderRadius: DriverUi.controlRadius,
+                border: Border.all(color: DriverUi.busy.withOpacity(0.45)),
+              ),
+              child: const Text(
+                'Няма избран активен автомобил. Изберете камион от списъка по-долу.',
+                style: TextStyle(color: Color(0xFFFFD27A), fontSize: 14),
+              ),
             ),
           if (widget.vehicles.isEmpty)
             Container(
@@ -103,41 +137,67 @@ class _DriverFleetPanelState extends State<DriverFleetPanel> {
               final selected = vehicle.id == widget.activeVehicleId;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: OutlinedButton(
-                  onPressed: widget.busy || _submitting
-                      ? null
-                      : () => widget.onSelect(vehicle.id),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.all(16),
-                    backgroundColor: selected ? DriverUi.accent.withOpacity(0.1) : Colors.black26,
-                    side: BorderSide(
-                      color: selected ? DriverUi.accent.withOpacity(0.4) : DriverUi.border,
-                    ),
-                    shape: const RoundedRectangleBorder(borderRadius: DriverUi.controlRadius),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(vehicle.brand, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${vehicle.plate} · ${_formatCapacity(vehicle.capacityKg)}',
-                              style: DriverUi.bodyMuted(),
+                child: Material(
+                  color: selected ? DriverUi.accent.withOpacity(0.18) : Colors.black26,
+                  borderRadius: DriverUi.controlRadius,
+                  child: InkWell(
+                    onTap: widget.busy || _submitting ? null : () => widget.onSelect(vehicle.id),
+                    borderRadius: DriverUi.controlRadius,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        borderRadius: DriverUi.controlRadius,
+                        border: Border.all(
+                          color: selected ? DriverUi.accent : DriverUi.border,
+                          width: selected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  vehicle.brand,
+                                  style: TextStyle(
+                                    color: selected ? Colors.white : const Color(0xFFE2E8F0),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${vehicle.plate} · ${_formatCapacity(vehicle.capacityKg)}',
+                                  style: TextStyle(
+                                    color: selected ? const Color(0xFFE2E8F0) : DriverUi.muted,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: selected ? DriverUi.accent.withOpacity(0.2) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: selected ? DriverUi.accent : DriverUi.border,
+                              ),
+                            ),
+                            child: Text(
+                              selected ? 'Активен' : 'Избери',
+                              style: TextStyle(
+                                color: selected ? DriverUi.accentSoft : DriverUi.muted,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        selected ? 'Активен' : 'Избери',
-                        style: TextStyle(
-                          color: selected ? DriverUi.accentSoft : DriverUi.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -191,6 +251,59 @@ class _DriverFleetPanelState extends State<DriverFleetPanel> {
           borderRadius: DriverUi.controlRadius,
           borderSide: const BorderSide(color: DriverUi.border),
         ),
+      ),
+    );
+  }
+
+  String _formatCapacity(double? capacityKg) {
+    if (capacityKg == null) return '—';
+    return '${capacityKg.toStringAsFixed(0)} кг';
+  }
+}
+
+class _ActiveVehicleSummary extends StatelessWidget {
+  final DriverVehicle vehicle;
+
+  const _ActiveVehicleSummary({required this.vehicle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: DriverUi.accent.withOpacity(0.15),
+        borderRadius: DriverUi.controlRadius,
+        border: Border.all(color: DriverUi.accent, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'АКТИВЕН АВТОМОБИЛ',
+            style: TextStyle(
+              color: DriverUi.accentSoft,
+              fontSize: 11,
+              letterSpacing: 2,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            vehicle.brand,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${vehicle.plate} · ${_formatCapacity(vehicle.capacityKg)}',
+            style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 14),
+          ),
+        ],
       ),
     );
   }
