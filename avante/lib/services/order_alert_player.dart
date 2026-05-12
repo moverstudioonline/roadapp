@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -10,7 +12,8 @@ class OrderAlertPlayer {
   factory OrderAlertPlayer() => _instance;
   OrderAlertPlayer._internal();
 
-  AudioPlayer? _player;
+  final FlutterRingtonePlayer _ringtonePlayer = FlutterRingtonePlayer();
+  AudioPlayer? _assetPlayer;
   String? _activeOrderId;
 
   bool get isPlaying => _activeOrderId != null;
@@ -29,6 +32,27 @@ class OrderAlertPlayer {
   }
 
   Future<void> _startAudio() async {
+    if (Platform.isAndroid) {
+      try {
+        await _ringtonePlayer.play(
+          fromAsset: 'assets/sounds/alarm.mp3',
+          looping: true,
+          asAlarm: true,
+          volume: 1.0,
+        );
+        return;
+      } catch (error) {
+        debugPrint('[OrderAlertPlayer] ringtone asset failed: $error');
+      }
+
+      try {
+        await _ringtonePlayer.playAlarm(looping: true, asAlarm: true, volume: 1.0);
+        return;
+      } catch (error) {
+        debugPrint('[OrderAlertPlayer] ringtone alarm failed: $error');
+      }
+    }
+
     try {
       final player = AudioPlayer();
       await player.setAudioContext(
@@ -44,29 +68,26 @@ class OrderAlertPlayer {
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(1.0);
       await player.play(AssetSource('sounds/alarm.mp3'));
-      _player = player;
+      _assetPlayer = player;
     } catch (error) {
-      debugPrint('[OrderAlertPlayer] audio start failed: $error');
+      debugPrint('[OrderAlertPlayer] asset audio failed: $error');
     }
   }
 
   Future<void> _ensureAudioPlayback() async {
-    final player = _player;
-    if (player == null) {
-      await _startAudio();
-      return;
+    if (_assetPlayer != null) {
+      try {
+        if (_assetPlayer!.state != PlayerState.playing) {
+          await _assetPlayer!.resume();
+        }
+        return;
+      } catch (_) {
+        await _startAudio();
+        return;
+      }
     }
 
-    try {
-      if (player.state != PlayerState.playing) {
-        await player.setReleaseMode(ReleaseMode.loop);
-        await player.setVolume(1.0);
-        await player.resume();
-      }
-    } catch (error) {
-      debugPrint('[OrderAlertPlayer] audio resume failed: $error');
-      await _startAudio();
-    }
+    await _startAudio();
   }
 
   Future<void> _startRepeatingVibration() async {
@@ -93,8 +114,12 @@ class OrderAlertPlayer {
       await Vibration.cancel();
     } catch (_) {}
 
-    final player = _player;
-    _player = null;
+    try {
+      await _ringtonePlayer.stop();
+    } catch (_) {}
+
+    final player = _assetPlayer;
+    _assetPlayer = null;
     if (player != null) {
       try {
         await player.stop();

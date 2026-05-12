@@ -44,13 +44,14 @@ class OrderAlertWorker {
 
       final orders = await supabase.getActiveOrders(driverId);
       final handled = await OrderAlertStateStore.handledOrderIds();
-      final activeOrderId = await OrderAlertStateStore.activeOrderId();
+      await reconcileAlerts(orders, handled);
 
+      final refreshedHandled = await OrderAlertStateStore.handledOrderIds();
       for (final order in orders) {
         if (order.status != OrderStatus.assigned) {
           continue;
         }
-        if (handled.contains(order.id)) {
+        if (refreshedHandled.contains(order.id)) {
           continue;
         }
 
@@ -60,6 +61,7 @@ class OrderAlertWorker {
         return;
       }
 
+      final activeOrderId = await OrderAlertStateStore.activeOrderId();
       if (activeOrderId == null) {
         return;
       }
@@ -74,12 +76,8 @@ class OrderAlertWorker {
 
       if (activeOrder == null ||
           activeOrder.status != OrderStatus.assigned ||
-          handled.contains(activeOrder.id)) {
-        await OrderAlertStateStore.clearActiveOrderId();
-        await NotificationService().cancelNotification(activeOrderId.hashCode);
-        if (allowInAppAudio) {
-          await OrderAlertPlayer().stop();
-        }
+          refreshedHandled.contains(activeOrder.id)) {
+        await stopAlerting(activeOrderId);
         return;
       }
 
@@ -89,8 +87,49 @@ class OrderAlertWorker {
     }
   }
 
+  static Future<void> reconcileAlerts(
+    List<Order> orders,
+    Set<String> handled,
+  ) async {
+    final activeOrderId = await OrderAlertStateStore.activeOrderId();
+    if (activeOrderId == null) {
+      return;
+    }
+
+    Order? activeOrder;
+    for (final order in orders) {
+      if (order.id == activeOrderId) {
+        activeOrder = order;
+        break;
+      }
+    }
+
+    final shouldStop = handled.contains(activeOrderId) ||
+        activeOrder == null ||
+        activeOrder.status != OrderStatus.assigned;
+
+    if (shouldStop) {
+      await stopAlerting(activeOrderId);
+    }
+  }
+
   static Future<void> acknowledge(String orderId) async {
-    await OrderAlertStateStore.markHandled(orderId);
+    await stopAlerting(orderId, markHandled: true);
+  }
+
+  static Future<void> stopAlerting(
+    String orderId, {
+    bool markHandled = false,
+  }) async {
+    if (markHandled) {
+      await OrderAlertStateStore.markHandled(orderId);
+    } else {
+      final activeOrderId = await OrderAlertStateStore.activeOrderId();
+      if (activeOrderId == orderId) {
+        await OrderAlertStateStore.clearActiveOrderId();
+      }
+    }
+
     await OrderAlertPlayer().stop();
     await NotificationService().cancelNotification(orderId.hashCode);
   }
@@ -100,7 +139,7 @@ class OrderAlertWorker {
     required bool allowInAppAudio,
   }) async {
     final handled = await OrderAlertStateStore.handledOrderIds();
-    if (handled.contains(order.id)) {
+    if (handled.contains(order.id) || order.status != OrderStatus.assigned) {
       return;
     }
 
@@ -119,7 +158,7 @@ class OrderAlertWorker {
       vehicleWeightKg: order.vehicleWeightKg,
     );
 
-    if (allowInAppAudio && !Platform.isIOS) {
+    if (Platform.isAndroid || allowInAppAudio) {
       await OrderAlertPlayer().start(order.id);
     }
   }

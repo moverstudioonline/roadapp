@@ -9,6 +9,7 @@ import '../models/order.dart';
 import '../models/enums.dart';
 import '../services/map_tile_cache.dart';
 import '../services/supabase_service.dart';
+import '../services/order_alert_worker.dart';
 
 class ActiveOrderScreen extends StatefulWidget {
   final Order order;
@@ -144,25 +145,12 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
       }
 
       await _supabase.completeOrder(_order.id, photoUrl ?? '');
-      setState(() {
-        _order = _order.copyWith(
-          status: OrderStatus.completed,
-          photoUrl: photoUrl,
-          completedAt: DateTime.now(),
-        );
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Поръчката е завършена успешно'),
-            backgroundColor: Color(0xFF06d001),
-          ),
-        );
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) Navigator.pop(context);
-        });
+      await OrderAlertWorker.acknowledge(_order.id);
+      if (!mounted) {
+        return;
       }
+
+      Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

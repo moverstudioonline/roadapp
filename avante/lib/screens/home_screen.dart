@@ -265,18 +265,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Order? get _primaryOrder => _orders.isEmpty ? null : _orders.first;
 
+  Future<void> _openActiveOrderScreen(Order order) async {
+    final completed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ActiveOrderScreen(order: order)),
+    );
+    await _loadData();
+    if (completed == true) {
+      unawaited(DriverOrderMonitor.instance.pollNow());
+    }
+  }
+
   Future<void> _acceptOrder(Order order) async {
     await _stopOrderAlert(order.id);
     setState(() => _orderActionLoading = true);
     try {
       await _supabase.acceptOrder(order.id);
+      final activeOrder = order.copyWith(status: OrderStatus.inProgress);
       await _loadData();
       if (mounted) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ActiveOrderScreen(order: order)),
-        );
-        await _loadData();
+        await _openActiveOrderScreen(activeOrder);
       }
     } finally {
       if (mounted) {
@@ -574,26 +582,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       ),
                               onComplete: primaryOrder == null
                                   ? null
-                                  : () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ActiveOrderScreen(order: primaryOrder),
-                                        ),
-                                      );
-                                      await _loadData();
-                                    },
+                                  : () => _openActiveOrderScreen(primaryOrder),
                               onOpenDetails: primaryOrder == null
                                   ? null
-                                  : () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ActiveOrderScreen(order: primaryOrder),
-                                        ),
-                                      );
-                                      await _loadData();
-                                    },
+                                  : () => _openActiveOrderScreen(primaryOrder),
                             ),
                             const SizedBox(height: 24),
                             DriverBalancePanel(
