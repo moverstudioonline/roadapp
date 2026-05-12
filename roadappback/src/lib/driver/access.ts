@@ -55,6 +55,11 @@ export async function requireDriverAccess(
   supabase: SupabaseClient,
   userId: string
 ): Promise<{ driver: DriverRow } | { error: string; status: number }> {
+  const driver = await getDriverForUser(supabase, userId);
+  if (driver && (!driver.user_id || driver.user_id === userId)) {
+    return { driver };
+  }
+
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role, full_name")
@@ -69,7 +74,6 @@ export async function requireDriverAccess(
     return { error: "Forbidden", status: 403 };
   }
 
-  const driver = await getDriverForUser(supabase, userId);
   if (!driver) {
     return { error: "Driver not found", status: 404 };
   }
