@@ -75,6 +75,29 @@ const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string; border: str
   cancelled: { bg: "#fee2e2", text: "#991b1b", border: "#fca5a5" }
 };
 
+const CUSTOMER_PROGRESS_STATUSES: OrderStatus[] = [
+  "new",
+  "assigned",
+  "in_progress",
+  "completed",
+];
+
+function getCustomerProgressIndex(status: OrderStatus): number {
+  if (status === "completed") {
+    return CUSTOMER_PROGRESS_STATUSES.indexOf("completed");
+  }
+  if (
+    status === "in_progress" ||
+    status === "on_route" ||
+    status === "arrived"
+  ) {
+    return CUSTOMER_PROGRESS_STATUSES.indexOf("in_progress");
+  }
+
+  const index = CUSTOMER_PROGRESS_STATUSES.indexOf(status);
+  return index >= 0 ? index : 0;
+}
+
 export default function TrackingPage() {
   const params = useParams();
   const orderId = params?.orderId as string;
@@ -98,7 +121,13 @@ export default function TrackingPage() {
     if (!orderId) return;
 
     try {
-      const res = await fetch(`/api/track/${orderId}`, { cache: "no-store" });
+      const res = await fetch(`/api/track/${orderId}?_=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          Pragma: "no-cache",
+          "Cache-Control": "no-cache",
+        },
+      });
       if (!res.ok) {
         throw new Error("Поръчката не е намерена");
       }
@@ -202,8 +231,8 @@ export default function TrackingPage() {
   }
 
   // Status progression
-  const statusOrder: OrderStatus[] = ["new", "assigned", "in_progress", "completed"];
-  const currentIndex = statusOrder.indexOf(order.status);
+  const statusOrder = CUSTOMER_PROGRESS_STATUSES;
+  const currentIndex = getCustomerProgressIndex(order.status);
   const isCompleted = order.status === "completed";
   const isCancelled = order.status === "cancelled";
 

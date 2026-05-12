@@ -5,6 +5,13 @@ import { suggestDrivers } from "@/lib/dispatch/suggest";
 import { ACTIVE_DRIVER_ORDER_STATUSES } from "@/lib/driver/order-status";
 import { ensureCustomerProfile } from "@/lib/profiles/ensure-customer";
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+};
+
 type CreateOrderBody = {
   lat?: number | string;
   lng?: number | string;
@@ -265,7 +272,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({ ...data, driver });
+    return NextResponse.json({ ...data, driver }, { headers: NO_STORE_HEADERS });
   }
 
   // Otherwise fetch all orders (for dashboard)
@@ -275,8 +282,11 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 
-  return NextResponse.json(data);
+  return NextResponse.json(data, { headers: NO_STORE_HEADERS });
 }
