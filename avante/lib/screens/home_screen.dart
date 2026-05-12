@@ -47,6 +47,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _pollingTimer;
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
 
+  bool _presenceInitialized = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool syncPresenceFromServer = false}) async {
     setState(() => _isLoading = true);
     await _hydrateCachedState();
     try {
@@ -82,9 +84,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         throw Exception('Missing authenticated driver session');
       }
 
-      _driver = await _supabase.getDriverProfile(userId);
-      if (_driver != null) {
-        _currentStatus = _driver!.status;
+      final driver = await _supabase.getDriverProfile(userId);
+      if (driver != null) {
+        await _applyDriverProfile(
+          driver,
+          syncPresenceFromServer:
+              syncPresenceFromServer || !_presenceInitialized,
+        );
+        _presenceInitialized = true;
       }
 
       final driverId = _driver?.id;
@@ -134,7 +141,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       if (cachedDriver != null) {
         _driver = cachedDriver;
-        _currentStatus = cachedDriver.status;
+        if (_currentStatus == DriverStatus.offline) {
+          _currentStatus = cachedDriver.status;
+        }
       }
       if (cachedOrders.isNotEmpty) {
         _orders = cachedOrders;
@@ -336,6 +345,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applyDriverProfile(
+    Driver profile, {
+    required bool syncPresenceFromServer,
+  }) async {
+    var resolvedProfile = profile;
+
+    if (!syncPresenceFromServer &&
+        (_currentStatus == DriverStatus.online ||
+            _currentStatus == DriverStatus.busy) &&
+        profile.status == DriverStatus.offline) {
+      final userId = _authService.userId;
+      if (userId != null) {
+        final synced = await _supabase.updateDriverStatus(
+          profile.id,
+          _currentStatus,
+        );
+        if (synced != null) {
+          resolvedProfile = synced;
+        }
+      }
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _driver = resolvedProfile;
+      if (syncPresenceFromServer ||
+          _currentStatus == DriverStatus.offline ||
+          resolvedProfile.status != DriverStatus.offline) {
+        _currentStatus = resolvedProfile.status;
+      }
+    });
+  }
+
   Future<void> _onStatusChanged(DriverStatus status) async {
     final previousStatus = _currentStatus;
     setState(() => _currentStatus = status);
@@ -358,8 +403,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
 
-    final synced = await _supabase.updateDriverStatus(driverId, status);
-    if (!synced) {
+    final syncedDriver = await _supabase.updateDriverStatus(driverId, status);
+    if (syncedDriver == null) {
       if (!mounted) return;
       setState(() => _currentStatus = previousStatus);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -372,14 +417,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
 
-    final refreshedDriver = await _supabase.getDriverProfile(_authService.userId!);
     if (!mounted) return;
-    if (refreshedDriver != null) {
-      setState(() {
-        _driver = refreshedDriver;
-        _currentStatus = refreshedDriver.status;
-      });
-    }
+    setState(() {
+      _driver = syncedDriver;
+      _currentStatus = syncedDriver.status;
+    });
+    _presenceInitialized = true;
 
     await _syncLocationTracking();
   }

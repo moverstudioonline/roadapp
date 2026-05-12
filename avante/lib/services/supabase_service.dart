@@ -256,20 +256,24 @@ class SupabaseService {
     return _getCachedDriver();
   }
 
-  Future<bool> updateDriverStatus(String driverId, DriverStatus status) async {
+  Future<Driver?> updateDriverStatus(String driverId, DriverStatus status) async {
     if (_mockMode) {
       await Future.delayed(const Duration(milliseconds: 300));
-      return true;
+      return _getMockDriver();
     }
 
-    final updatedViaApi = await _requestAppApi(
-      '/api/driver/me',
-      method: 'PATCH',
-      body: {'status': status.apiValue},
-    );
-    if (updatedViaApi) {
-      return true;
-    }
+    try {
+      final updated = await _requestAppApiJson(
+        '/api/driver/me',
+        method: 'PATCH',
+        body: {'status': status.apiValue},
+      );
+      if (updated != null && updated['id'] != null) {
+        final driver = Driver.fromJson(updated);
+        await cacheDriver(driver);
+        return driver;
+      }
+    } catch (_) {}
 
     try {
       final response = await _client.patch(
@@ -279,15 +283,23 @@ class SupabaseService {
           'status': status.apiValue,
         }),
       );
-      return response.statusCode >= 200 && response.statusCode < 300;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final List<dynamic> data = jsonDecode(response.body);
+        if (data.isNotEmpty) {
+          final driver = Driver.fromJson(data[0] as Map<String, dynamic>);
+          await cacheDriver(driver);
+          return driver;
+        }
+      }
     } catch (e) {
       await _queuePendingAction({
         'type': 'update_driver_status',
         'driver_id': driverId,
         'status': status.apiValue,
       });
-      return false;
     }
+
+    return null;
   }
 
   Future<DriverFleetData> getFleet() async {
