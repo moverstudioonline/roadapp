@@ -109,7 +109,10 @@ export async function PATCH(request: Request) {
 
     const { data: updated, error } = await supabase
       .from("drivers")
-      .update({ status: nextStatus })
+      .update({
+        status: nextStatus,
+        last_seen_at: new Date().toISOString(),
+      })
       .eq("id", driver.id)
       .select("*")
       .single();

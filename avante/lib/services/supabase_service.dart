@@ -256,10 +256,10 @@ class SupabaseService {
     return _getCachedDriver();
   }
 
-  Future<void> updateDriverStatus(String driverId, DriverStatus status) async {
+  Future<bool> updateDriverStatus(String driverId, DriverStatus status) async {
     if (_mockMode) {
       await Future.delayed(const Duration(milliseconds: 300));
-      return;
+      return true;
     }
 
     final updatedViaApi = await _requestAppApi(
@@ -268,25 +268,25 @@ class SupabaseService {
       body: {'status': status.apiValue},
     );
     if (updatedViaApi) {
-      return;
+      return true;
     }
 
     try {
-      await _client.patch(
+      final response = await _client.patch(
         Uri.parse('$_baseUrl/rest/v1/drivers?id=eq.$driverId'),
         headers: _headers,
         body: jsonEncode({
           'status': status.apiValue,
-          'updated_at': DateTime.now().toIso8601String(),
         }),
       );
+      return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
-      // Queue for sync when online
       await _queuePendingAction({
         'type': 'update_driver_status',
         'driver_id': driverId,
         'status': status.apiValue,
       });
+      return false;
     }
   }
 

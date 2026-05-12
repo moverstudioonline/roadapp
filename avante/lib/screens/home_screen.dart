@@ -358,7 +358,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
 
-    await _supabase.updateDriverStatus(driverId, status);
+    final synced = await _supabase.updateDriverStatus(driverId, status);
+    if (!synced) {
+      if (!mounted) return;
+      setState(() => _currentStatus = previousStatus);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Статусът не беше записан на сървъра. Проверете връзката и опитайте отново.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final refreshedDriver = await _supabase.getDriverProfile(_authService.userId!);
+    if (!mounted) return;
+    if (refreshedDriver != null) {
+      setState(() {
+        _driver = refreshedDriver;
+        _currentStatus = refreshedDriver.status;
+      });
+    }
+
     await _syncLocationTracking();
   }
 
