@@ -10,8 +10,8 @@ import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
 import '../services/assigned_order_alert_service.dart';
+import '../services/driver_order_monitor.dart';
 import '../services/notification_service.dart';
-import '../services/order_realtime_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
 import '../widgets/driver/driver_screen_header.dart';
@@ -31,7 +31,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final AuthService _authService = AuthService();
   final SupabaseService _supabase = SupabaseService();
   final LocationService _locationService = LocationService();
-  final OrderRealtimeService _orderRealtime = OrderRealtimeService();
 
   DriverStatus _currentStatus = DriverStatus.offline;
   Driver? _driver;
@@ -45,9 +44,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _orderActionLoading = false;
   bool _showEarningsHistory = false;
 
-  Timer? _pollingTimer;
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
   StreamSubscription<String?>? _notificationActionSubscription;
+  StreamSubscription<List<Order>>? _ordersSubscription;
+  StreamSubscription<Order>? _dialogSubscription;
 
   bool _presenceInitialized = false;
   String? _openDialogOrderId;
@@ -60,13 +60,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Connectivity().onConnectivityChanged.listen((result) {
       if (result != ConnectivityResult.none) {
         unawaited(_supabase.syncPendingActions());
-        unawaited(_pollForNewOrders());
+        unawaited(DriverOrderMonitor.instance.pollNow());
       }
     });
     _notificationActionSubscription =
         NotificationService().actionStream.listen(_handleNotificationAction);
+    _ordersSubscription =
+        DriverOrderMonitor.instance.ordersStream.listen((orders) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _orders = orders);
+      unawaited(_syncLocationTracking());
+    });
+    _dialogSubscription =
+        DriverOrderMonitor.instance.dialogStream.listen((order) {
+      unawaited(_showOrderActionDialog(order));
+    });
     _loadData();
-    _startPolling();
   }
 
   @override
@@ -74,9 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_supabase.syncPendingActions());
       _loadData();
-      _startPolling();
-    } else if (state == AppLifecycleState.paused) {
-      _pollingTimer?.cancel();
+      unawaited(DriverOrderMonitor.instance.pollNow());
     }
   }
 
@@ -121,15 +130,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isLoading = false;
       });
 
-      await _presentAssignedOrderAlerts(orders);
-
       try {
         await _syncLocationTracking();
       } catch (_) {}
 
-      try {
-        await _ensureOrderRealtime();
-      } catch (_) {}
+      unawaited(DriverOrderMonitor.instance.pollNow());
     } catch (_) {
       setState(() {
         _isOffline = true;
@@ -157,101 +162,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       _isLoading = false;
     });
-  }
-
-  Future<void> _ensureOrderRealtime() async {
-    final driverId = _driver?.id;
-    if (driverId == null) {
-      return;
-    }
-
-    final token = await _supabase.getAccessToken();
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    await _orderRealtime.subscribe(
-      supabaseUrl: _supabase.supabaseUrl,
-      anonKey: _supabase.anonKey,
-      accessToken: token,
-      driverId: driverId,
-      onChanged: () => unawaited(_pollForNewOrders()),
-    );
-    _startPolling();
-  }
-
-  Duration _pollInterval() {
-    if (_currentStatus == DriverStatus.offline) {
-      return Duration.zero;
-    }
-
-    final hasAssignedOrder = _orders.any(
-      (order) => order.status == OrderStatus.assigned,
-    );
-    if (hasAssignedOrder) {
-      return const Duration(seconds: 8);
-    }
-
-    return const Duration(seconds: 10);
-  }
-
-  void _startPolling() {
-    _pollingTimer?.cancel();
-    _scheduleNextPoll();
-  }
-
-  void _scheduleNextPoll() {
-    final interval = _pollInterval();
-    if (interval == Duration.zero) {
-      return;
-    }
-
-    _pollingTimer = Timer(interval, () async {
-      if (_currentStatus == DriverStatus.online ||
-          _currentStatus == DriverStatus.busy) {
-        await _pollForNewOrders();
-      }
-      if (mounted) {
-        _scheduleNextPoll();
-      }
-    });
-  }
-
-  Future<void> _pollForNewOrders() async {
-    try {
-      final driverId = _driver?.id;
-      if (driverId == null) return;
-
-      final orders = await _supabase.getActiveOrders(driverId);
-
-      setState(() {
-        _orders = orders;
-        _isOffline = false;
-      });
-      _startPolling();
-      try {
-        await _syncLocationTracking();
-      } catch (_) {}
-
-      await _presentAssignedOrderAlerts(orders);
-    } catch (_) {
-      setState(() => _isOffline = true);
-    }
-  }
-
-  Future<void> _presentAssignedOrderAlerts(List<Order> orders) async {
-    if (!mounted) {
-      return;
-    }
-
-    final alertService = AssignedOrderAlertService();
-    for (final order in alertService.pendingOrders(orders)) {
-      await alertService.ring(order);
-      if (!mounted) {
-        return;
-      }
-      await _showOrderActionDialog(order);
-    }
   }
 
   Future<void> _showOrderActionDialog(Order order) async {
@@ -467,6 +377,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _presenceInitialized = true;
 
     await _syncLocationTracking();
+    unawaited(DriverOrderMonitor.instance.pollNow());
   }
 
   Future<void> _selectVehicle(String vehicleId) async {
@@ -564,11 +475,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _pollingTimer?.cancel();
     _connectivitySubscription?.cancel();
     _notificationActionSubscription?.cancel();
-    unawaited(AssignedOrderAlertService().stopActive());
-    unawaited(_orderRealtime.unsubscribe());
+    _ordersSubscription?.cancel();
+    _dialogSubscription?.cancel();
     super.dispose();
   }
 

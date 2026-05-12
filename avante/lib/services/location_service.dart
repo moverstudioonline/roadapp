@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../models/enums.dart';
 import 'location_smoother.dart';
+import 'driver_order_monitor.dart';
 import 'supabase_service.dart';
 
 class LocationService extends ChangeNotifier {
@@ -217,7 +218,7 @@ class LocationService extends ChangeNotifier {
     _geolocatorTimer?.cancel();
     final interval = _hasActiveOrder
         ? const Duration(seconds: 15)
-        : const Duration(seconds: 45);
+        : const Duration(seconds: 25);
     _geolocatorTimer = Timer(interval, () async {
       await _pollGeolocatorPosition();
     });
@@ -250,6 +251,7 @@ class LocationService extends ChangeNotifier {
       if (_isTracking) {
         _scheduleGeolocatorPoll();
       }
+      unawaited(DriverOrderMonitor.instance.pollNow());
     }
   }
 

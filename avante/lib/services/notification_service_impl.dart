@@ -73,14 +73,14 @@ class NotificationService {
 
     await androidPlugin?.createNotificationChannel(
       AndroidNotificationChannel(
-        'driver_new_orders_alarm',
+        'driver_order_alarm_loop',
         'Нови поръчки',
         description: 'Алармени известия за нови възложени поръчки',
         importance: Importance.max,
         playSound: true,
         sound: const RawResourceAndroidNotificationSound('alarm'),
         enableVibration: true,
-        vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 500]),
+        vibrationPattern: Int64List.fromList([0, 700, 250, 700, 250, 700]),
         ledColor: const Color(0xFF06d001),
         audioAttributesUsage: AudioAttributesUsage.alarm,
       ),
@@ -146,7 +146,7 @@ class NotificationService {
     await init();
 
     final androidDetails = AndroidNotificationDetails(
-      'driver_new_orders_alarm',
+      'driver_order_alarm_loop',
       'Нови поръчки',
       channelDescription: 'Алармени известия за нови възложени поръчки',
       importance: Importance.max,
@@ -154,10 +154,11 @@ class NotificationService {
       sound: const RawResourceAndroidNotificationSound('alarm'),
       playSound: true,
       enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 500]),
+      vibrationPattern: Int64List.fromList([0, 700, 250, 700, 250, 700]),
       fullScreenIntent: true,
       ongoing: true,
       autoCancel: false,
+      onlyAlertOnce: false,
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
       visibility: NotificationVisibility.public,
@@ -166,13 +167,13 @@ class NotificationService {
           'ACCEPT',
           'Приеми',
           showsUserInterface: true,
-          cancelNotification: true,
+          cancelNotification: false,
         ),
         const AndroidNotificationAction(
           'DECLINE',
           'Откажи',
           showsUserInterface: true,
-          cancelNotification: true,
+          cancelNotification: false,
         ),
       ],
     );

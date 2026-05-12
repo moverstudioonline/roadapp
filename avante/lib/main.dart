@@ -1,12 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:background_fetch/background_fetch.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
+import 'services/driver_order_monitor.dart';
 import 'services/notification_service.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    BackgroundFetch.registerHeadlessTask(DriverOrderMonitor.backgroundFetchHeadless);
+  }
 
   // Lock to portrait
   await SystemChrome.setPreferredOrientations([

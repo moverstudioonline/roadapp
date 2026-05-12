@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'orders_screen.dart';
 import 'profile_screen.dart';
+import '../services/driver_order_monitor.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -36,6 +37,18 @@ class _MainShellState extends State<MainShell> {
     Icons.assignment,
     Icons.person,
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    DriverOrderMonitor.instance.start();
+  }
+
+  @override
+  void dispose() {
+    DriverOrderMonitor.instance.stop();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
