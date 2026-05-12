@@ -470,6 +470,45 @@ class SupabaseService {
     return _getCachedOrders();
   }
 
+  Future<List<Order>> getDriverOrders(String driverId) async {
+    if (_mockMode) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      return _getMockOrders();
+    }
+
+    try {
+      Map<String, dynamic>? apiData;
+      try {
+        apiData = await _requestAppApiJson('/api/driver/orders?scope=all');
+      } catch (_) {
+        apiData = null;
+      }
+      if (apiData != null && apiData['orders'] is List) {
+        final orders = (apiData['orders'] as List)
+            .map((json) => Order.fromJson(json as Map<String, dynamic>))
+            .toList();
+        await _cacheOrders(orders);
+        return orders;
+      }
+
+      final response = await _client.get(
+        Uri.parse(
+            '$_baseUrl/rest/v1/orders?driver_id=eq.$driverId&status=in.(assigned,in_progress,on_route,arrived,completed,cancelled)&order=created_at.desc&limit=200'),
+        headers: _headers,
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final orders = data.map((j) => Order.fromJson(j)).toList();
+        await _cacheOrders(orders);
+        return orders;
+      }
+    } catch (_) {
+      return _getCachedOrders();
+    }
+    return _getCachedOrders();
+  }
+
   Future<List<Order>> getCompletedOrders(String driverId, DateTime since) async {
     if (_mockMode) {
       await Future.delayed(const Duration(milliseconds: 300));

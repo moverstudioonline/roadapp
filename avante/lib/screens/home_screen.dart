@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
+import '../services/order_alert_player.dart';
 import '../services/order_realtime_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
@@ -46,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Timer? _pollingTimer;
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
+  StreamSubscription<String?>? _notificationActionSubscription;
 
   bool _presenceInitialized = false;
 
@@ -60,6 +62,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         unawaited(_pollForNewOrders());
       }
     });
+    _notificationActionSubscription =
+        NotificationService().actionStream.listen(_handleNotificationAction);
     _loadData();
     _startPolling();
   }
@@ -255,6 +259,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     } catch (_) {}
 
+    await OrderAlertPlayer().start(order.id);
+
     if (!mounted) return;
 
     showDialog(
@@ -312,9 +318,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _stopOrderAlert(String orderId) async {
+    await OrderAlertPlayer().stop();
+    await NotificationService().cancelNotification(orderId.hashCode);
+  }
+
+  void _handleNotificationAction(String? event) {
+    if (event == null || !mounted) {
+      return;
+    }
+
+    final separatorIndex = event.indexOf('_');
+    if (separatorIndex <= 0 || separatorIndex >= event.length - 1) {
+      return;
+    }
+
+    final action = event.substring(0, separatorIndex);
+    final orderId = event.substring(separatorIndex + 1);
+    Order? matchingOrder;
+    for (final candidate in _orders) {
+      if (candidate.id == orderId) {
+        matchingOrder = candidate;
+        break;
+      }
+    }
+    if (matchingOrder == null) {
+      return;
+    }
+
+    if (action == 'ACCEPT') {
+      unawaited(_acceptOrder(matchingOrder));
+    } else if (action == 'DECLINE') {
+      unawaited(_declineOrder(matchingOrder));
+    }
+  }
+
   Order? get _primaryOrder => _orders.isEmpty ? null : _orders.first;
 
   Future<void> _acceptOrder(Order order) async {
+    await _stopOrderAlert(order.id);
     setState(() => _orderActionLoading = true);
     try {
       await _supabase.acceptOrder(order.id);
@@ -334,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _declineOrder(Order order) async {
+    await _stopOrderAlert(order.id);
     setState(() => _orderActionLoading = true);
     try {
       await _supabase.rejectOrder(order.id, 'Отказано от шофьора');
@@ -524,6 +567,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
     _connectivitySubscription?.cancel();
+    _notificationActionSubscription?.cancel();
+    unawaited(OrderAlertPlayer().stop());
     unawaited(_orderRealtime.unsubscribe());
     super.dispose();
   }
@@ -647,6 +692,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   _earningsStats?.totalCompletedOrders ?? 0,
                               monthLabel: _earningsStats?.monthLabel ?? '',
                               showHistory: _showEarningsHistory,
+                              history: _earningsStats?.history ?? const [],
                               onToggleHistory: () {
                                 setState(() => _showEarningsHistory = !_showEarningsHistory);
                               },

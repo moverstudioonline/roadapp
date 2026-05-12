@@ -73,15 +73,16 @@ class NotificationService {
 
     await androidPlugin?.createNotificationChannel(
       AndroidNotificationChannel(
-        'new_orders',
+        'driver_new_orders_alarm',
         'Нови поръчки',
-        description: 'Известия за нови възложени поръчки',
+        description: 'Алармени известия за нови възложени поръчки',
         importance: Importance.max,
         playSound: true,
         sound: const RawResourceAndroidNotificationSound('alarm'),
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 500]),
         ledColor: const Color(0xFF06d001),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       ),
     );
 
@@ -143,17 +144,21 @@ class NotificationService {
     required int? vehicleWeightKg,
   }) async {
     final androidDetails = AndroidNotificationDetails(
-      'new_orders',
+      'driver_new_orders_alarm',
       'Нови поръчки',
-      channelDescription: 'Известия за нови възложени поръчки',
+      channelDescription: 'Алармени известия за нови възложени поръчки',
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
       sound: const RawResourceAndroidNotificationSound('alarm'),
       playSound: true,
       enableVibration: true,
       vibrationPattern: Int64List.fromList([0, 500, 200, 500, 200, 500]),
       fullScreenIntent: true,
+      ongoing: true,
+      autoCancel: false,
       category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      visibility: NotificationVisibility.public,
       actions: [
         const AndroidNotificationAction(
           'ACCEPT',

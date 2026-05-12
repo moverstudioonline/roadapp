@@ -128,6 +128,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                             _earningsStats?.totalCompletedOrders ?? _completedOrders.length,
                         monthLabel: _earningsStats?.monthLabel ?? '',
                         showHistory: _showHistory,
+                        history: _earningsStats?.history ?? const [],
                         onToggleHistory: () {
                           setState(() => _showHistory = !_showHistory);
                         },

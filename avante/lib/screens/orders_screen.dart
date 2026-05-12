@@ -39,7 +39,6 @@ class _OrdersScreenState extends State<OrdersScreen>
     if (cachedOrders.isNotEmpty && mounted) {
       setState(() {
         _orders = cachedOrders;
-        _isLoading = false;
       });
     }
 
@@ -60,7 +59,7 @@ class _OrdersScreenState extends State<OrdersScreen>
         return;
       }
 
-      final orders = await _supabase.getActiveOrders(driverId);
+      final orders = await _supabase.getDriverOrders(driverId);
       if (!mounted) return;
 
       setState(() {
@@ -144,7 +143,7 @@ class _OrdersScreenState extends State<OrdersScreen>
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
-          child: _isLoading
+          child: _isLoading && _orders.isEmpty
               ? const Center(
                   child: CircularProgressIndicator(color: Color(0xFF06d001)),
                 )
@@ -152,39 +151,48 @@ class _OrdersScreenState extends State<OrdersScreen>
                   onRefresh: _loadOrders,
                   color: const Color(0xFF06d001),
                   backgroundColor: const Color(0xFF1a1a1a),
-                  child: Column(
-                    children: [
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
                       if (_isOffline)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          color: const Color(0xFFf7a000),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.wifi_off, color: Colors.white, size: 16),
-                              SizedBox(width: 8),
-                              Text(
-                                'Офлайн режим',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        const SliverToBoxAdapter(
+                          child: ColoredBox(
+                            color: Color(0xFFf7a000),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.wifi_off, color: Colors.white, size: 16),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Офлайн режим',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      Expanded(
-                        child: _filteredOrders.isEmpty
-                            ? _buildEmptyState()
-                            : ListView.builder(
-                                padding: const EdgeInsets.all(16),
-                                itemCount: _filteredOrders.length,
-                                itemBuilder: (context, index) {
-                                  return _buildOrderCard(_filteredOrders[index]);
-                                },
-                              ),
-                      ),
+                      if (_filteredOrders.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _buildEmptyState(),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.all(16),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) =>
+                                  _buildOrderCard(_filteredOrders[index]),
+                              childCount: _filteredOrders.length,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

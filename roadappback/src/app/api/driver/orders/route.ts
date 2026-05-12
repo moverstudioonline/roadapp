@@ -16,7 +16,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
-  const { data: orders, error } = await supabase
+  const scope = new URL(request.url).searchParams.get("scope");
+  const statuses =
+    scope === "all"
+      ? [...ACTIVE_DRIVER_ORDER_STATUSES, "completed", "cancelled"]
+      : [...ACTIVE_DRIVER_ORDER_STATUSES];
+
+  let query = supabase
     .from("orders")
     .select(
       `
@@ -25,8 +31,14 @@ export async function GET(request: Request) {
     `
     )
     .eq("driver_id", access.driver.id)
-    .in("status", [...ACTIVE_DRIVER_ORDER_STATUSES])
+    .in("status", statuses)
     .order("created_at", { ascending: false });
+
+  if (scope === "all") {
+    query = query.limit(200);
+  }
+
+  const { data: orders, error } = await query;
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
