@@ -73,7 +73,7 @@ class NotificationService {
 
     await androidPlugin?.createNotificationChannel(
       AndroidNotificationChannel(
-        'driver_order_alarm_loop',
+        'driver_order_alarm_lock',
         'Нови поръчки',
         description: 'Алармени известия за нови възложени поръчки',
         importance: Importance.max,
@@ -146,7 +146,7 @@ class NotificationService {
     await init();
 
     final androidDetails = AndroidNotificationDetails(
-      'driver_order_alarm_loop',
+      'driver_order_alarm_lock',
       'Нови поръчки',
       channelDescription: 'Алармени известия за нови възложени поръчки',
       importance: Importance.max,

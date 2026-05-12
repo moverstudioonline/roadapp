@@ -6,8 +6,9 @@ import 'package:flutter/widgets.dart';
 
 import '../models/enums.dart';
 import '../models/order.dart';
-import 'assigned_order_alert_service.dart';
 import 'auth_service.dart';
+import 'driver_foreground_service.dart';
+import 'order_alert_worker.dart';
 import 'order_realtime_service.dart';
 import 'supabase_service.dart';
 
@@ -37,6 +38,7 @@ class DriverOrderMonitor {
     }
 
     _running = true;
+    await DriverForegroundService.prepare();
     await _configureBackgroundFetch();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
@@ -51,6 +53,7 @@ class DriverOrderMonitor {
     _timer = null;
     _realtimeDriverId = null;
     unawaited(_realtime.unsubscribe());
+    unawaited(DriverForegroundService.stop());
   }
 
   Future<void> pollNow() async {
@@ -74,9 +77,11 @@ class DriverOrderMonitor {
       }
 
       if (driver!.status == DriverStatus.offline) {
+        await DriverForegroundService.stop();
         return;
       }
 
+      await DriverForegroundService.ensureStarted();
       await _ensureRealtime(driverId);
 
       final orders = await _supabase.getActiveOrders(driverId);
@@ -84,14 +89,14 @@ class DriverOrderMonitor {
         _ordersController.add(orders);
       }
 
-      final alertService = AssignedOrderAlertService();
-      for (final order in alertService.pendingOrders(orders)) {
-        await alertService.ring(order);
-        if (!_dialogController.isClosed) {
-          _dialogController.add(order);
-        }
-      }
-      await alertService.refreshActive(orders);
+      await OrderAlertWorker.pollAndAlert(
+        allowInAppAudio: true,
+        onNewAssignedOrder: (order) {
+          if (!_dialogController.isClosed) {
+            _dialogController.add(order);
+          }
+        },
+      );
     } catch (error) {
       debugPrint('[DriverOrderMonitor] poll failed: $error');
     }

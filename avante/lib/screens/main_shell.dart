@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'home_screen.dart';
 import 'orders_screen.dart';
 import 'profile_screen.dart';
@@ -41,13 +44,25 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    FlutterForegroundTask.addTaskDataCallback(_onForegroundTaskData);
     DriverOrderMonitor.instance.start();
   }
 
   @override
   void dispose() {
+    FlutterForegroundTask.removeTaskDataCallback(_onForegroundTaskData);
     DriverOrderMonitor.instance.stop();
     super.dispose();
+  }
+
+  void _onForegroundTaskData(Object data) {
+    if (data is! Map) {
+      return;
+    }
+
+    if (data['type'] == 'assigned_order') {
+      unawaited(DriverOrderMonitor.instance.pollNow());
+    }
   }
 
   @override

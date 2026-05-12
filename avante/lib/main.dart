@@ -2,16 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:background_fetch/background_fetch.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
+import 'services/driver_foreground_service.dart';
 import 'services/driver_order_monitor.dart';
 import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterForegroundTask.initCommunicationPort();
   if (!kIsWeb) {
     BackgroundFetch.registerHeadlessTask(DriverOrderMonitor.backgroundFetchHeadless);
+    await DriverForegroundService.prepare();
   }
 
   // Lock to portrait

@@ -9,8 +9,9 @@ import '../models/enums.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
-import '../services/assigned_order_alert_service.dart';
+import '../services/order_alert_worker.dart';
 import '../services/driver_order_monitor.dart';
+import '../services/driver_foreground_service.dart';
 import '../services/notification_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
@@ -229,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _stopOrderAlert(String orderId) async {
-    await AssignedOrderAlertService().acknowledge(orderId);
+    await OrderAlertWorker.acknowledge(orderId);
   }
 
   void _handleNotificationAction(String? event) {
@@ -377,6 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _presenceInitialized = true;
 
     await _syncLocationTracking();
+    unawaited(DriverForegroundService.ensurePermissions());
     unawaited(DriverOrderMonitor.instance.pollNow());
   }
 
