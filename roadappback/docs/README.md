@@ -2,6 +2,8 @@
 
 This folder contains project and engineering documentation maintained in parallel with implementation.
 
+За общ преглед на проекта вижте [README.md](../../README.md) в root директорията. За backend специфична документация вижте [roadappback/README.md](../README.md).
+
 ## Core Documents
 
 - `PRD.md` - product requirements and scope.
@@ -17,6 +19,12 @@ This folder contains project and engineering documentation maintained in paralle
 
 - `DECISIONS/ADR-000-template.md` - ADR template
 - `DECISIONS/ADR-001-core-stack.md` - core architecture decisions
+
+## Other Documentation
+
+- `CHANGELOG.md` (in parent directory) - release notes and version history
+- `ROAD_DISPATCH_PLAN.md` (in parent directory) - detailed implementation plan
+- `DEPLOYMENT_ARCHITECTURE.md` (in root directory) - deployment strategy for web and mobile
 
 ## Maintenance Rules
 

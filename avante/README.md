@@ -2,6 +2,8 @@
 
 Flutter mobile app for roadside assistance drivers connecting to a Supabase REST API.
 
+Това е мобилното приложение за шофьори в Road Assistance Platform. За общ преглед на целия проект вижте [README.md](../README.md) в root директорията. За backend документация вижте [roadappback/README.md](../roadappback/README.md).
+
 ## Features
 
 ### Authentication
