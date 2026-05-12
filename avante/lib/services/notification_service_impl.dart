@@ -7,6 +7,9 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 
+import 'alarm_sound_cache.dart';
+import 'order_notification_ids.dart';
+
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
@@ -71,14 +74,19 @@ class NotificationService {
     await androidPlugin?.requestNotificationsPermission();
     await androidPlugin?.requestExactAlarmsPermission();
 
+    final alarmSoundUri = await AlarmSoundCache.notificationSoundUri();
+    final AndroidNotificationSound? alarmSound = alarmSoundUri == null
+        ? const RawResourceAndroidNotificationSound('alarm')
+        : UriAndroidNotificationSound(alarmSoundUri);
+
     await androidPlugin?.createNotificationChannel(
       AndroidNotificationChannel(
-        'driver_order_alarm_r2',
+        'driver_order_alarm_r3',
         'Нови поръчки',
         description: 'Алармени известия за нови възложени поръчки',
         importance: Importance.max,
         playSound: true,
-        sound: const RawResourceAndroidNotificationSound('alarm'),
+        sound: alarmSound,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 700, 250, 700, 250, 700]),
         ledColor: const Color(0xFF06d001),
@@ -145,13 +153,18 @@ class NotificationService {
   }) async {
     await init();
 
+    final alarmSoundUri = await AlarmSoundCache.notificationSoundUri();
+    final AndroidNotificationSound? alarmSound = alarmSoundUri == null
+        ? const RawResourceAndroidNotificationSound('alarm')
+        : UriAndroidNotificationSound(alarmSoundUri);
+
     final androidDetails = AndroidNotificationDetails(
-      'driver_order_alarm_r2',
+      'driver_order_alarm_r3',
       'Нови поръчки',
       channelDescription: 'Алармени известия за нови възложени поръчки',
       importance: Importance.max,
       priority: Priority.max,
-      sound: const RawResourceAndroidNotificationSound('alarm'),
+      sound: alarmSound,
       playSound: true,
       enableVibration: true,
       vibrationPattern: Int64List.fromList([0, 700, 250, 700, 250, 700]),
@@ -162,18 +175,19 @@ class NotificationService {
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
       visibility: NotificationVisibility.public,
+      tag: OrderNotificationIds.newOrderTag,
       actions: [
         const AndroidNotificationAction(
           'ACCEPT',
           'Приеми',
           showsUserInterface: true,
-          cancelNotification: false,
+          cancelNotification: true,
         ),
         const AndroidNotificationAction(
           'DECLINE',
           'Откажи',
           showsUserInterface: true,
-          cancelNotification: false,
+          cancelNotification: true,
         ),
       ],
     );
@@ -195,11 +209,19 @@ class NotificationService {
     final weightText = vehicleWeightKg != null ? '\nТегло: ${vehicleWeightKg}kg' : '';
 
     await _notifications.show(
-      orderId.hashCode,
+      OrderNotificationIds.forOrder(orderId),
       'Нова поръчка',
       '$pickupAddress$weightText\nТел: $clientPhone',
       details,
       payload: orderId,
+    );
+  }
+
+  Future<void> dismissNewOrderNotification(String orderId) async {
+    await init();
+    await _notifications.cancel(
+      OrderNotificationIds.forOrder(orderId),
+      tag: OrderNotificationIds.newOrderTag,
     );
   }
 
@@ -241,7 +263,7 @@ class NotificationService {
   }
 
   Future<void> cancelNotification(int id) async {
-    await _notifications.cancel(id);
+    await _notifications.cancel(id, tag: OrderNotificationIds.newOrderTag);
   }
 }
 

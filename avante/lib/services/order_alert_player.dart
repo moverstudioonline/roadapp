@@ -7,6 +7,8 @@ import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'alarm_sound_cache.dart';
+
 class OrderAlertPlayer {
   static final OrderAlertPlayer _instance = OrderAlertPlayer._internal();
   factory OrderAlertPlayer() => _instance;
@@ -32,25 +34,33 @@ class OrderAlertPlayer {
   }
 
   Future<void> _startAudio() async {
-    if (Platform.isAndroid) {
+    final alarmPath = await AlarmSoundCache.ensureReady();
+
+    if (Platform.isAndroid && alarmPath != null) {
       try {
         await _ringtonePlayer.play(
-          fromAsset: 'assets/sounds/alarm.mp3',
+          fromFile: alarmPath,
           looping: true,
           asAlarm: true,
           volume: 1.0,
         );
         return;
       } catch (error) {
-        debugPrint('[OrderAlertPlayer] ringtone asset failed: $error');
+        debugPrint('[OrderAlertPlayer] ringtone file failed: $error');
       }
+    }
 
+    if (Platform.isAndroid) {
       try {
         await _ringtonePlayer.playAlarm(looping: true, asAlarm: true, volume: 1.0);
         return;
       } catch (error) {
         debugPrint('[OrderAlertPlayer] ringtone alarm failed: $error');
       }
+    }
+
+    if (alarmPath == null) {
+      return;
     }
 
     try {
@@ -67,10 +77,10 @@ class OrderAlertPlayer {
       );
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(1.0);
-      await player.play(AssetSource('sounds/alarm.mp3'));
+      await player.play(DeviceFileSource(alarmPath));
       _assetPlayer = player;
     } catch (error) {
-      debugPrint('[OrderAlertPlayer] asset audio failed: $error');
+      debugPrint('[OrderAlertPlayer] file audio failed: $error');
     }
   }
 

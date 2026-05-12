@@ -131,7 +131,7 @@ class OrderAlertWorker {
     }
 
     await OrderAlertPlayer().stop();
-    await NotificationService().cancelNotification(orderId.hashCode);
+    await NotificationService().dismissNewOrderNotification(orderId);
   }
 
   static Future<void> alertForOrder(

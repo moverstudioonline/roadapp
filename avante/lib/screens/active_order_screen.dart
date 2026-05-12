@@ -34,6 +34,10 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
   }
 
   Future<void> _updateOrderStatus(OrderStatus status) async {
+    if (status != OrderStatus.assigned) {
+      await OrderAlertWorker.acknowledge(_order.id);
+    }
+
     setState(() => _isLoading = true);
     try {
       await _supabase.updateOrderStatus(_order.id, status);
@@ -223,6 +227,7 @@ class _ActiveOrderScreenState extends State<ActiveOrderScreen> {
       setState(() => _isLoading = true);
       try {
         await _supabase.cancelOrder(_order.id, result.isEmpty ? 'Не е посочена причина' : result);
+        await OrderAlertWorker.acknowledge(_order.id);
         setState(() {
           _order = _order.copyWith(status: OrderStatus.cancelled);
         });

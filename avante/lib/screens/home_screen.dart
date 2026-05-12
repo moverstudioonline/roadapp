@@ -205,6 +205,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () {
+              unawaited(_stopOrderAlert(order.id));
               Navigator.pop(context);
               _declineOrder(order);
             },
@@ -212,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           ElevatedButton(
             onPressed: () {
+              unawaited(_stopOrderAlert(order.id));
               Navigator.pop(context);
               _acceptOrder(order);
             },
@@ -433,9 +435,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleOrderAction(Future<void> Function() action) async {
+    final orderId = _primaryOrder?.id;
     setState(() => _orderActionLoading = true);
     try {
       await action();
+      if (orderId != null) {
+        await OrderAlertWorker.acknowledge(orderId);
+      }
       await _loadData();
     } finally {
       if (mounted) {

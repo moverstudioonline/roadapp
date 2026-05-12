@@ -31,6 +31,8 @@ class NotificationService {
   Future<void> cancelAll() async {}
 
   Future<void> cancelNotification(int id) async {}
+
+  Future<void> dismissNewOrderNotification(String orderId) async {}
 }
 
 void backgroundNotificationHandler(dynamic response) {}

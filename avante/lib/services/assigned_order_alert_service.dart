@@ -39,7 +39,7 @@ class AssignedOrderAlertService {
     }
 
     await OrderAlertPlayer().stop();
-    await NotificationService().cancelNotification(activeOrderId.hashCode);
+    await NotificationService().dismissNewOrderNotification(activeOrderId);
     await OrderAlertStateStore.clearActiveOrderId();
   }
 }
