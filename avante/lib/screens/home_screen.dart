@@ -9,8 +9,8 @@ import '../models/enums.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/location_service.dart';
+import '../services/assigned_order_alert_service.dart';
 import '../services/notification_service.dart';
-import '../services/order_alert_player.dart';
 import '../services/order_realtime_service.dart';
 import '../theme/driver_ui.dart';
 import '../widgets/status_toggle.dart';
@@ -50,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   StreamSubscription<String?>? _notificationActionSubscription;
 
   bool _presenceInitialized = false;
+  String? _openDialogOrderId;
 
   @override
   void initState() {
@@ -119,6 +120,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isOffline = false;
         _isLoading = false;
       });
+
+      await _presentAssignedOrderAlerts(orders);
 
       try {
         await _syncLocationTracking();
@@ -219,13 +222,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final driverId = _driver?.id;
       if (driverId == null) return;
 
-      final previousOrders = List<Order>.from(_orders);
       final orders = await _supabase.getActiveOrders(driverId);
-      final hasNewOrder = orders.any(
-        (order) =>
-            order.status == OrderStatus.assigned &&
-            !previousOrders.any((existing) => existing.id == order.id),
-      );
 
       setState(() {
         _orders = orders;
@@ -236,34 +233,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await _syncLocationTracking();
       } catch (_) {}
 
-      if (hasNewOrder && mounted) {
-        final newOrder = orders.firstWhere(
-          (order) =>
-              order.status == OrderStatus.assigned &&
-              !previousOrders.any((existing) => existing.id == order.id),
-        );
-        await _showNewOrderNotification(newOrder);
-      }
+      await _presentAssignedOrderAlerts(orders);
     } catch (_) {
       setState(() => _isOffline = true);
     }
   }
 
-  Future<void> _showNewOrderNotification(Order order) async {
-    try {
-      await NotificationService().showNewOrderNotification(
-        orderId: order.id,
-        pickupAddress: order.pickupAddress,
-        clientPhone: order.clientPhone,
-        vehicleWeightKg: order.vehicleWeightKg,
-      );
-    } catch (_) {}
+  Future<void> _presentAssignedOrderAlerts(List<Order> orders) async {
+    if (!mounted) {
+      return;
+    }
 
-    await OrderAlertPlayer().start(order.id);
+    final alertService = AssignedOrderAlertService();
+    for (final order in alertService.pendingOrders(orders)) {
+      await alertService.ring(order);
+      if (!mounted) {
+        return;
+      }
+      await _showOrderActionDialog(order);
+    }
+  }
 
-    if (!mounted) return;
+  Future<void> _showOrderActionDialog(Order order) async {
+    if (!mounted || _openDialogOrderId == order.id) {
+      return;
+    }
 
-    showDialog(
+    _openDialogOrderId = order.id;
+    await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
@@ -316,11 +313,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
     );
+    if (mounted && _openDialogOrderId == order.id) {
+      _openDialogOrderId = null;
+    }
   }
 
   Future<void> _stopOrderAlert(String orderId) async {
-    await OrderAlertPlayer().stop();
-    await NotificationService().cancelNotification(orderId.hashCode);
+    await AssignedOrderAlertService().acknowledge(orderId);
   }
 
   void _handleNotificationAction(String? event) {
@@ -568,7 +567,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _pollingTimer?.cancel();
     _connectivitySubscription?.cancel();
     _notificationActionSubscription?.cancel();
-    unawaited(OrderAlertPlayer().stop());
+    unawaited(AssignedOrderAlertService().stopActive());
     unawaited(_orderRealtime.unsubscribe());
     super.dispose();
   }

@@ -143,6 +143,8 @@ class NotificationService {
     required String clientPhone,
     required int? vehicleWeightKg,
   }) async {
+    await init();
+
     final androidDetails = AndroidNotificationDetails(
       'driver_new_orders_alarm',
       'Нови поръчки',

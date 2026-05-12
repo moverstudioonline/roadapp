@@ -23,24 +23,50 @@ class OrderAlertPlayer {
     await stop();
     _activeOrderId = orderId;
 
-    _player = AudioPlayer();
-    await _player!.setReleaseMode(ReleaseMode.loop);
-    await _player!.play(AssetSource('sounds/alarm.mp3'));
+    try {
+      final player = AudioPlayer();
+      await player.setAudioContext(
+        AudioContext(
+          android: AudioContextAndroid(
+            isSpeakerphoneOn: true,
+            usageType: AndroidUsageType.alarm,
+            contentType: AndroidContentType.sonification,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ),
+      );
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(1.0);
+      await player.play(AssetSource('sounds/alarm.mp3'));
+      _player = player;
+    } catch (error) {
+      debugPrint('[OrderAlertPlayer] audio start failed: $error');
+    }
 
+    await _pulseVibration();
     _vibrationTimer?.cancel();
     _vibrationTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (_activeOrderId == null) {
         return;
       }
-
-      final hasVibrator = await Vibration.hasVibrator();
-      if (hasVibrator == true) {
-        await Vibration.vibrate(
-          pattern: [0, 500, 200, 500, 200, 500],
-          intensities: [0, 255, 0, 255, 0, 255],
-        );
-      }
+      await _pulseVibration();
     });
+  }
+
+  Future<void> _pulseVibration() async {
+    try {
+      final hasVibrator = await Vibration.hasVibrator();
+      if (hasVibrator != true) {
+        return;
+      }
+
+      await Vibration.vibrate(
+        pattern: [0, 500, 200, 500, 200, 500],
+        intensities: [0, 255, 0, 255, 0, 255],
+      );
+    } catch (error) {
+      debugPrint('[OrderAlertPlayer] vibration failed: $error');
+    }
   }
 
   Future<void> stop() async {
