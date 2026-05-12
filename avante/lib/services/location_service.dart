@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_background_geolocation/flutter_background_geolocation.dart' as bg;
+import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/enums.dart';
@@ -35,13 +36,24 @@ class LocationService extends ChangeNotifier {
   bool _engineReady = false;
   bool _listenersRegistered = false;
   bool _batteryExemptionRequested = false;
+  bool _geolocatorFallback = false;
   DateTime? _lastUploadAt;
   double? _lastUploadedLat;
   double? _lastUploadedLng;
   bool _isMoving = false;
   Timer? _uploadTimer;
+  Timer? _geolocatorTimer;
   double? _pendingLat;
   double? _pendingLng;
+
+  bool _shouldUseGeolocatorFallback() {
+    if (kIsWeb) {
+      return false;
+    }
+
+    const license = String.fromEnvironment('TRANSISTOR_LICENSE');
+    return kReleaseMode && license.isEmpty;
+  }
 
   Future<void> startTracking(
     String driverId,
@@ -64,6 +76,17 @@ class LocationService extends ChangeNotifier {
     _isTracking = true;
     notifyListeners();
 
+    if (_shouldUseGeolocatorFallback()) {
+      _geolocatorFallback = true;
+    }
+
+    if (_geolocatorFallback) {
+      if (!alreadyTracking) {
+        await _startGeolocatorPolling();
+      }
+      return;
+    }
+
     await _ensureEngine();
     await _applyTrackingProfile();
     if (!alreadyTracking) {
@@ -74,6 +97,8 @@ class LocationService extends ChangeNotifier {
   Future<void> stopTracking() async {
     _uploadTimer?.cancel();
     _uploadTimer = null;
+    _geolocatorTimer?.cancel();
+    _geolocatorTimer = null;
     if (_pendingLat != null && _pendingLng != null) {
       await _flushPendingUpload();
     }
@@ -90,8 +115,6 @@ class LocationService extends ChangeNotifier {
     _smoother.reset();
     _pendingLat = null;
     _pendingLng = null;
-    _uploadTimer?.cancel();
-    _uploadTimer = null;
     notifyListeners();
 
     if (kIsWeb || !_engineReady) {
@@ -110,10 +133,28 @@ class LocationService extends ChangeNotifier {
       return false;
     }
 
+    if (_shouldUseGeolocatorFallback()) {
+      _geolocatorFallback = true;
+      return _hasGeolocatorPermission(await _requestGeolocatorPermission());
+    }
+
     await _ensureEngine();
     return _hasLocationPermission(
       await bg.BackgroundGeolocation.requestPermission(),
     );
+  }
+
+  Future<LocationPermission> _requestGeolocatorPermission() async {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    return permission;
+  }
+
+  bool _hasGeolocatorPermission(LocationPermission permission) {
+    return permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
   }
 
   bool _hasLocationPermission(int permission) {
@@ -122,7 +163,7 @@ class LocationService extends ChangeNotifier {
   }
 
   Future<void> _ensureEngine() async {
-    if (_engineReady) {
+    if (_engineReady || _geolocatorFallback) {
       return;
     }
 
@@ -165,6 +206,51 @@ class LocationService extends ChangeNotifier {
     );
 
     _engineReady = true;
+  }
+
+  Future<void> _startGeolocatorPolling() async {
+    _geolocatorTimer?.cancel();
+    await _pollGeolocatorPosition();
+  }
+
+  void _scheduleGeolocatorPoll() {
+    _geolocatorTimer?.cancel();
+    final interval = _hasActiveOrder
+        ? const Duration(seconds: 15)
+        : const Duration(seconds: 45);
+    _geolocatorTimer = Timer(interval, () async {
+      await _pollGeolocatorPosition();
+    });
+  }
+
+  Future<void> _pollGeolocatorPosition() async {
+    if (!_isTracking || _driverId == null) {
+      return;
+    }
+
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
+          accuracy: _hasActiveOrder
+              ? LocationAccuracy.high
+              : LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 20),
+        ),
+      );
+      await _handleCoordinates(
+        position.latitude,
+        position.longitude,
+        accuracy: position.accuracy,
+        speed: position.speed,
+        isMoving: position.speed > 1,
+      );
+    } catch (error) {
+      debugPrint('[LocationService] geolocator poll failed: $error');
+    } finally {
+      if (_isTracking) {
+        _scheduleGeolocatorPoll();
+      }
+    }
   }
 
   Future<void> _applyTrackingProfile() async {
@@ -213,7 +299,7 @@ class LocationService extends ChangeNotifier {
   }
 
   void _onLocation(bg.Location location) {
-  unawaited(_handleLocation(location));
+    unawaited(_handleLocation(location));
   }
 
   void _onMotionChange(bg.Location location) {
@@ -225,15 +311,27 @@ class LocationService extends ChangeNotifier {
   }
 
   Future<void> _handleLocation(bg.Location location) async {
+    await _handleCoordinates(
+      location.coords.latitude,
+      location.coords.longitude,
+      accuracy: location.coords.accuracy,
+      speed: location.coords.speed,
+      isMoving: location.isMoving,
+    );
+  }
+
+  Future<void> _handleCoordinates(
+    double rawLat,
+    double rawLng, {
+    required double accuracy,
+    required double speed,
+    required bool isMoving,
+  }) async {
     final driverId = _driverId;
     if (!_isTracking || driverId == null) {
       return;
     }
 
-    final rawLat = location.coords.latitude;
-    final rawLng = location.coords.longitude;
-    final accuracy = location.coords.accuracy;
-    final speed = location.coords.speed;
     final smoothed = _smoother.smooth(
       rawLat,
       rawLng,
@@ -242,7 +340,7 @@ class LocationService extends ChangeNotifier {
     final lat = smoothed.lat;
     final lng = smoothed.lng;
     final wasMoving = _isMoving;
-    _isMoving = location.isMoving;
+    _isMoving = isMoving;
 
     if (!_isLocationUsable(lat, lng, accuracy, speed)) {
       return;
@@ -256,7 +354,7 @@ class LocationService extends ChangeNotifier {
     _currentLng = lng;
     notifyListeners();
 
-    if (wasMoving != _isMoving) {
+    if (!_geolocatorFallback && wasMoving != _isMoving) {
       unawaited(_applyTrackingProfile());
     }
 
@@ -360,6 +458,7 @@ class LocationService extends ChangeNotifier {
   @override
   void dispose() {
     _uploadTimer?.cancel();
+    _geolocatorTimer?.cancel();
     if (_listenersRegistered && !kIsWeb) {
       bg.BackgroundGeolocation.removeListeners();
     }
